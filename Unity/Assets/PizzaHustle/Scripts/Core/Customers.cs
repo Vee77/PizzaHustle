@@ -12,7 +12,7 @@ namespace PizzaHustle
             new[] { "That's the best pizza I've had all week!", "Finally, someone who understands cheese.", "I'm telling my whole street about this.", "Look at that crust. Look at it!", "You just made my night.", "Who made this? Give them a raise." },
             new[] { "Yeah, that's good stuff.", "Solid. See you Friday.", "Just how I like it. Mostly.", "Can't complain, and I usually do.", "Good pie, kid." },
             new[] { "It's... food.", "I've had better. I've had worse. Barely.", "My dog's going to love this.", "Did you make this with your eyes open?", "I'll eat it, but I'll be thinking about it." },
-            new[] { "Is this pizza or a charcoal briquette?", "Did the oven catch fire?", "I ordered dinner, not a craft project.", "Who's your manager? Is it that guy?", "I waited for THIS?" },
+            new[] { "Is this supposed to be a pizza?", "Did you even read the ticket?", "I ordered dinner, not a craft project.", "Who's your manager? Is it that guy?", "I waited for THIS?" },
             new[] { "Nope. Take it back.", "I'm going somewhere else.", "I want my money back.", "Absolutely not.", "You eat it." },
         };
 

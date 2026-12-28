@@ -47,3 +47,10 @@ for name in ['brick', 'tile_red', 'boxlid']:
     if os.path.exists(path):
         Image.open(path).convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(WALLS, name + '.png'))
         print('surface', name)
+
+# opaque maps for the other toppings, copied as delivered
+for name in ['ham', 'pineapple', 'bacon', 'olive', 'chicken', 'basil']:
+    path = os.path.join(SRC, 'ToppingMaps', name + '.png')
+    if os.path.exists(path):
+        Image.open(path).convert('RGB').save(os.path.join(DST, name + '.png'))
+        print('map', name)

@@ -21,7 +21,7 @@ namespace PizzaHustle
             A("perfect5", "Five Perfect Orders", "Five perfects.", 20, s => s.perfects >= 5),
             A("perfect10", "Ten Perfect Orders", "Ten perfects.", 40, s => s.perfects >= 10),
             A("promo", "First Promotion", "Move up from busboy.", 10, s => s.rank >= 1),
-            A("noburn", "No Burnt Pizzas", "Serve 20 orders without burning one.", 25, s => s.orders >= 20 && s.burnt == 0),
+            A("noburn", "Nothing Sent Back", "Serve 20 orders with none refused.", 25, s => s.orders >= 20 && s.refused == 0),
             A("rush", "Dinner Rush Survivor", "Finish a rush shift.", 25, s => s.rushes >= 1),
             A("pepperoni", "Master of Pepperoni", "Serve 25 pepperoni pizzas.", 30, s => s.pepperonis >= 25),
             A("slice", "Perfect Slice", "Cut 10 pizzas evenly.", 20, s => s.goodSlices >= 10),

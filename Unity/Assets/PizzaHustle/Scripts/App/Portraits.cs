@@ -15,7 +15,7 @@ namespace PizzaHustle
         {
             if (who.StartsWith("Sal")) return Art.Get("sal");
             int i = System.Array.IndexOf(Cast, who);
-            if (i >= 0) return Art.Customer(i);
+            if (i >= 0) return Art.Customer(i, mood) ?? Art.Customer(i, Mood.Delighted);
             if (Made.TryGetValue((who, mood), out var s)) return s;
             int seed = 0;
             foreach (char c in who) seed = seed * 31 + c;

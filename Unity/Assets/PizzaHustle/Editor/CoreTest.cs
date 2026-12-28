@@ -21,6 +21,16 @@ namespace PizzaHustle.EditorTools
             Score s = Quality.Judge(order, p, 90f);
             Check("burnt is Poor", s.rating == Rating.Poor && s.feedback.Contains("It's burnt."), s);
 
+            Check("only an untrained oven hand overbakes", Restaurant.OverbakeChance(1) > Restaurant.OverbakeChance(2) && Restaurant.OverbakeChance(3) == 0f && Restaurant.OverbakeChance(0) == 0f, s);
+
+            p = Make(order); p.box = PizzaSize.Small;
+            s = Quality.Judge(order, p, 90f);
+            Check("a medium crammed in a small box is squeezed", s.squished && s.total <= 54 && s.feedback[0].Contains("didn't fit"), s);
+
+            p = Make(order); p.box = PizzaSize.Large;
+            s = Quality.Judge(order, p, 90f);
+            Check("too big a box costs less", !s.squished && s.total <= 84 && s.total >= 70 && s.feedback[0].Contains("too big"), s);
+
             p = Make(order); p.pieces.Clear();
             s = Quality.Judge(order, p, 90f);
             Check("missing topping is noticed", s.total < 70 && s.feedback.Contains("The pepperoni was missing."), s);

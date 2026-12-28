@@ -49,7 +49,8 @@ namespace PizzaHustle
         public const int Pause = 0, Back = 1, Money = 2, Clock = 5, Lock = 6, Check = 7, Settings = 8, Talk = 18, Wipe = 19, Fold = 20, Station = 21, Shift = 22, Buy = 23, Lease = 24, Undo = 25, BoxIt = 26, Coins = 27, Cart = 28, Storefront = 29, Recipes = 30, Trophy = 31, Card = 32;
         public static Sprite Icon(int i) => Cell("icons", 8, i);
         public static Sprite Badge(int rank) => Cell("rank_badges", 5, rank);
-        public static Sprite Customer(int i) => Cell("customers", 4, i);
+        // one sheet per mood, loaded only when a face with that mood is first shown
+        public static Sprite Customer(int i, Mood mood) => Cell(mood == Mood.Delighted ? "customers" : "customers_" + mood.ToString().ToLowerInvariant(), 4, i);
 
         static Sprite _disc;
         /// <summary>A plain filled circle, to frame the portraits.</summary>

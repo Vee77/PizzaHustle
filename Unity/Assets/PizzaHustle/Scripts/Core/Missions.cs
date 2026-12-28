@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace PizzaHustle
 {
     public enum Task { Shift, Talk, Wipe, Fold, Stock, Buy, OwnShop }
-    public enum Goal { Serve, Average, Perfects, NoBurnt, Streak, Tips, Time, NoRefusals }
+    public enum Goal { Serve, Average, Perfects, Streak, Tips, Time, NoRefusals }
 
     public class Mission
     {
@@ -19,7 +19,6 @@ namespace PizzaHustle
         {
             Goal.Average => $"Average score of {target} or better",
             Goal.Perfects => $"Make {target} perfect order{(target > 1 ? "s" : "")}",
-            Goal.NoBurnt => "Burn nothing",
             Goal.Streak => $"Get {target} orders of 85+ in a row",
             Goal.Tips => $"Earn {Career.Money(target)} in tips",
             Goal.Time => $"Finish in under {target / 60}:{target % 60:00}",
@@ -66,12 +65,12 @@ namespace PizzaHustle
             S("Mushroom orders", "Mushrooms are on the menu now.", Goal.Serve, 0, "mushroom@medium cheese@large mushroom@large");
             S("Size matters", "Small, medium, large. Get each one right.", Goal.Average, 78, "cheese@small pepperoni@large sausage@medium");
             S("Special instructions", "Read the whole ticket.", Goal.Average, 75, "cheese@medium,xc pepperoni@medium,lc sausage@large,6");
-            S("Oven timing", "Four bakes, nothing burnt. Watch for well done.", Goal.NoBurnt, 0, "cheese@medium pepperoni@medium,well mushroom@small sausage@medium");
+            S("Oven timing", "Four bakes. Some want it well done.", Goal.Average, 80, "cheese@medium pepperoni@medium,well mushroom@small sausage@medium");
             S("First performance bonus", "Sal pays extra for one perfect pie.", Goal.Perfects, 1, "cheese@medium pepperoni@medium cheese@small");
 
             Ch(3);
             S("Two at once", "Start the next one while the first bakes.", Goal.Serve, 0, "cheese@medium pepperoni@medium mushroom@medium sausage@medium", 260);
-            S("Watch the timers", "Don't let one burn while you prep.", Goal.NoBurnt, 0, "pepperoni@large cheese@small sausage@medium,well mushroom@medium", 250);
+            S("Watch the timers", "Keep the line moving while they bake.", Goal.NoRefusals, 0, "pepperoni@large cheese@small sausage@medium,well mushroom@medium", 250);
             S("Extra cheese night", "Everybody wants more.", Goal.Average, 78, "cheese@large,xc pepperoni@medium,xc sausage@medium,xc", 240);
             S("Thin or hand tossed", "The rolling pin makes thin crust.", Goal.Average, 78, "cheese@medium,thin pepperoni@large veggie@medium,thin mushroom@small,thin", 250);
             S("Against the clock", "Three orders, eight minutes.", Goal.Time, 480, "cheese@small pepperoni@small mushroom@small", 230);
@@ -81,7 +80,7 @@ namespace PizzaHustle
             S("Friday night", "The first real rush.", Goal.Serve, 4, "pepperoni@large cheese@medium sausage@large pepperoni@medium mushroom@medium", 230, "rush");
             S("Family order", "Big table, big pies.", Goal.Average, 78, "cheese@large,8,dine pepperoni@large,dine veggie@large,dine", 280);
             S("Ticket pileup", "Five tickets on the rail.", Goal.NoRefusals, 0, "* * * * *", 270);
-            S("Keep it from burning", "Well-done orders everywhere.", Goal.NoBurnt, 0, "cheese@medium,well pepperoni@medium sausage@medium,well cheese@small", 240);
+            S("Well done day", "Well-done orders everywhere.", Goal.Average, 80, "cheese@medium,well pepperoni@medium sausage@medium,well cheese@small", 240);
             S("Out of peppers", "The delivery is short. Work with it.", Goal.Average, 75, "pepperoni@medium sausage@large mushroom@medium cheese@medium", 240, "shortage");
             S("Promotion shift", "Sal is watching every pie.", Goal.Average, 85, "pepperoni@large veggie@medium cheese@medium,xc,sq sausage@medium", 260, "critic");
 
@@ -95,7 +94,7 @@ namespace PizzaHustle
 
             Ch(6);
             S("Running the rail", "Six orders. You're in charge.", Goal.Serve, 5, "* * * * * *", 260);
-            S("Smoke break", "The oven thermostat is acting up.", Goal.NoBurnt, 0, "* * * *", 260, "oven");
+            S("Smoke break", "The oven thermostat is acting up.", Goal.NoRefusals, 0, "* * * *", 260, "oven");
             S("Comped pie", "Yesterday's complaint is back.", Goal.Average, 85, "bbq@medium pepperoni@large supreme@medium", 250, "complaint");
             S("Short handed", "Somebody called in sick.", Goal.NoRefusals, 0, "* * * * *", 230, "absent");
             S("Reputation night", "No walkouts, no sloppy pies.", Goal.Average, 85, "bbq@large half:meat+veggie@large pepperoni@medium,cup cheese@medium,dine", 260);

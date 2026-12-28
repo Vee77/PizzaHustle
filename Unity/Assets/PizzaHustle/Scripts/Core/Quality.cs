@@ -11,6 +11,7 @@ namespace PizzaHustle
         public Rating rating;
         public readonly List<string> feedback = new();      // what to fix, worst first
         public readonly List<(string part, int percent)> rows = new();
+        public bool squished;                              // crammed into too small a box
     }
 
     /// <summary>What owned equipment forgives.</summary>
@@ -41,9 +42,11 @@ namespace PizzaHustle
 
             parts.Add((8f, Slicing(order, pizza, forgive.slice), "The slices were uneven or the wrong count."));
 
-            float box = !pizza.boxed ? 0f : 1f - (pizza.plated != order.dineIn ? 0.8f : 0f) - (!order.dineIn && pizza.box != order.size ? 0.6f : 0f) - (order.sauceCup != pizza.sauceCup ? 0.4f : 0f) - (order.dineIn || pizza.ticketOn ? 0f : 0.2f);
+            bool takeaway = pizza.boxed && !pizza.plated && !order.dineIn;
+            bool squished = takeaway && pizza.box < order.size, loose = takeaway && pizza.box > order.size;
+            float box = !pizza.boxed || squished ? 0f : 1f - (pizza.plated != order.dineIn ? 0.8f : 0f) - (!order.dineIn && pizza.box != order.size ? 0.6f : 0f) - (order.sauceCup != pizza.sauceCup ? 0.4f : 0f) - (order.dineIn || pizza.ticketOn ? 0f : 0.2f);
             parts.Add((4f, box, !pizza.boxed ? "It never got boxed." : pizza.plated != order.dineIn ? (order.dineIn ? "I'm eating here. Why the box?" : "I ordered takeout!")
-                : order.sauceCup && !pizza.sauceCup ? "You forgot the sauce cup." : "The packaging was wrong."));
+                : squished ? "It didn't fit the box. The pizza got squeezed." : loose ? "The box was too big. It slid all over." : order.sauceCup && !pizza.sauceCup ? "You forgot the sauce cup." : "The packaging was wrong."));
             parts.Add((4f, Near(MathF.Max(0f, seconds - order.parSeconds), 0f, 0f, order.parSeconds), "That took a while."));
             parts.Add((0f, pizza.crust == order.crust ? 1f : 0f, "Wrong crust."));
             bool sauceOk = order.sauce == Amount.None || pizza.sauceKind == order.sauceKind;
@@ -59,7 +62,11 @@ namespace PizzaHustle
             if (!sauceOk) total = MathF.Min(total - 10f, 65f);
             if (accuracy < 0.75f) total = MathF.Min(total, 69f);
 
-            var score = new Score { total = Math.Clamp((int)MathF.Round(total), 0, 100) };
+            // the box has to fit the pizza
+            if (loose) total = MathF.Min(total - 6f, 84f);
+            if (squished) total = MathF.Min(total - 15f, 54f);
+
+            var score = new Score { squished = squished, total = Math.Clamp((int)MathF.Round(total), 0, 100) };
             score.rating = score.total >= 95 ? Rating.Perfect : score.total >= 85 ? Rating.Excellent : score.total >= 70 ? Rating.Good : score.total >= 50 ? Rating.Acceptable : Rating.Poor;
             string[] names = { "Dough", "Sauce", "Cheese", "Toppings", "Spread", "Bake", "Slices", "Box", "Time" };
             for (int i = 0; i < names.Length; i++)
@@ -72,6 +79,14 @@ namespace PizzaHustle
             parts.Sort((a, b) => Lost(b).CompareTo(Lost(a)));
             foreach (var p in parts)
                 if (Lost(p) >= 2f && score.feedback.Count < 3) score.feedback.Add(p.fix);
+            if (squished || loose)
+            {
+                // say so first, however small a part of the sum it is
+                string complaint = squished ? "It didn't fit the box. The pizza got squeezed." : "The box was too big. It slid all over.";
+                score.feedback.Remove(complaint);
+                score.feedback.Insert(0, complaint);
+                if (score.feedback.Count > 3) score.feedback.RemoveAt(3);
+            }
             return score;
 
             static float Lost((float weight, float value, string fix) p) => (p.weight == 0f ? 8f : p.weight) * (1f - Math.Clamp(p.value, 0f, 1f));

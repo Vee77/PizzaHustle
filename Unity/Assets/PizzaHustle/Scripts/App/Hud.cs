@@ -80,8 +80,7 @@ namespace PizzaHustle
         }
 
         public enum Tone { Baking, Ready, Spoiled }
-        const float MeterSeconds = 55f, MeterWide = 280f;
-        class Meter { public GameObject box; public Image back; public Text words; public RectTransform marker, perfect, baking, over; }
+                class Meter { public GameObject box; public Image back; public Text words, state; }
         readonly Meter[] _meters = new Meter[4];
         GameObject _chip;
         Image _chipBack;
@@ -96,68 +95,32 @@ namespace PizzaHustle
             return _tags[(int)t];
         }
 
-        RectTransform Zone(Transform parent, int color, float from, float to)
-        {
-            var z = Panel(parent, "zone", Look.Hex(color));
-            z.raycastTarget = false;
-            var r = z.rectTransform;
-            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 0.5f);
-            Span(r, from, to);
-            return r;
-        }
-
-        static void Span(RectTransform r, float from, float to)
-        {
-            r.anchoredPosition = new Vector2(from / MeterSeconds * MeterWide, 0);
-            r.sizeDelta = new Vector2(Mathf.Max(0f, to - from) / MeterSeconds * MeterWide, 16);
-        }
-
-        /// <summary>The cooking meter under a pizza: raw, baking, perfect and burnt, with a marker moving along.</summary>
-        public void Pill(int i, bool show, Vector2 screen, string words, Tone tone, float seconds, float low, float high)
+        /// <summary>The sign under a pizza in the oven: what it is, and how long it has to go.</summary>
+        public void Pill(int i, bool show, Vector2 screen, string name, string state, Tone tone)
         {
             var m = _meters[i];
             if (m == null)
             {
                 if (!show) return;
                 m = _meters[i] = new Meter();
-                m.back = Place(Panel(_safe.parent, "meter", Color.white), Vector2.zero, Vector2.zero, new Vector2(312, 82));
+                m.back = Art.Piece(_safe.parent, "button_secondary", "meter");
+                Place(m.back, Vector2.zero, Vector2.zero, new Vector2(264, 76));
                 m.back.rectTransform.pivot = Vector2.one * 0.5f;
                 m.back.raycastTarget = false;
-                m.back.type = Image.Type.Sliced;
                 m.box = m.back.gameObject;
-                m.words = Label(m.box.transform, _title, 21, Cream, TextAnchor.UpperCenter);
-                m.words.fontStyle = FontStyle.Bold;
-                Stretch(m.words.rectTransform, 6, 5);
-                var track = Place(Panel(m.box.transform, "track", Look.Hex(0xbfae90)), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(MeterWide, 16));
-                track.raycastTarget = false;
-                Zone(track.transform, 0xd8c9a8, 0, 8);
-                m.baking = Zone(track.transform, 0xe59a22, 8, 22);
-                m.perfect = Zone(track.transform, 0x45b02c, 22, 29);
-                m.over = Zone(track.transform, 0x8a3a12, 29, 48);
-                Zone(track.transform, 0x140c0a, 48, MeterSeconds);
-                Art.Piece(track.transform, "meter_frame").In(-7, -7, -7, -7);
-                var marker = Art.Picture(track.transform, Art.Get("meter_marker")).At(new Vector2(0, 0.5f), 0, 0, 16, 32);
-                marker.rectTransform.pivot = new Vector2(0, 0.5f);
-                m.marker = marker.rectTransform;
-                string[] names = { "RAW", "BAKING", "PERFECT", "BURNT" };
-                float[] at = { -118, -58, 14, 118 };
-                for (int k = 0; k < 4; k++)
-                {
-                    var t = Label(m.box.transform, _title, 13, Cream, TextAnchor.MiddleCenter);
-                    Place(t, new Vector2(0.5f, 0), new Vector2(at[k], 6), new Vector2(90, 16));
-                    t.text = names[k];
-                }
+                m.words = Label(m.box.transform, _title, 19, Cream, TextAnchor.UpperCenter);
+                Stretch(m.words.rectTransform, 10, 8);
+                m.state = Label(m.box.transform, _title, 27, Cream, TextAnchor.LowerCenter);
+                m.state.fontStyle = FontStyle.Bold;
+                Stretch(m.state.rectTransform, 10, 7);
             }
             m.box.SetActive(show);
             if (!show) return;
             m.back.rectTransform.anchoredPosition = screen / _safe.parent.lossyScale.x;
-            m.back.sprite = Tag(tone);
-            m.words.fontSize = words.Length > 22 ? 16 : 21;
-            m.words.text = words;
-            Span(m.baking, 8, low);
-            Span(m.perfect, low, high);
-            Span(m.over, high, 48);
-            m.marker.anchoredPosition = new Vector2(Mathf.Clamp01(seconds / MeterSeconds) * MeterWide - 8, 0);
+            m.words.fontSize = name.Length > 18 ? 16 : 19;
+            m.words.text = name;
+            m.state.color = tone == Tone.Ready ? Look.Hex(0x6fe04a) : Look.Hex(0xffb02e);
+            m.state.text = tone == Tone.Ready ? "✓ " + state : state;
         }
 
         // ---- the ticket rail, the picker strip, the pause button ----
@@ -205,7 +168,7 @@ namespace PizzaHustle
             for (int i = 0; i < list.Length; i++)
             {
                 var (label, on, act) = list[i];
-                var b = Art.Piece(_safe, on ? "tab_on" : "tab_off", label).At(new Vector2(0.5f, 0), shift + (i - (list.Length - 1) * 0.5f) * (wide + 6), 76, wide, 64);
+                var b = Art.Piece(_safe, on ? "tab_on" : "tab_off", label).At(new Vector2(0.5f, 0), shift + (i - (list.Length - 1) * 0.5f) * (wide + 6), 70, wide, 60);
                 b.raycastTarget = true;
                 b.gameObject.AddComponent<Button>().onClick.AddListener(() => act());
                 var text = Label(b.transform, _title, list.Length > 8 ? 19 : 23, on ? Art.Cream : Art.Red, TextAnchor.MiddleCenter);

@@ -118,7 +118,7 @@ namespace PizzaHustle
             Eye.clearFlags = CameraClearFlags.SolidColor;
             Eye.backgroundColor = new Color(0.035f, 0.025f, 0.02f);
             Eye.nearClipPlane = 0.05f;
-            Eye.farClipPlane = 20f;
+            Eye.farClipPlane = 40f;
             Eye.allowHDR = true;
             var data = Eye.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
@@ -227,6 +227,7 @@ namespace PizzaHustle
 
         void FrontView()
         {
+            LeavePlace();
             _work = false;
             Kitchen.splash.gameObject.SetActive(false);
             Look_(new Vector3(0f, 0.66f, -1.02f), new Vector3(0f, 0.17f, 0.30f), 45f, true);
@@ -364,7 +365,7 @@ namespace PizzaHustle
             _current.shreds.Clear();
             _current.toppings.Clear();
             _current.dough.Reset(Menu.Radius(size));
-            _sound.Thumps++;
+            _sound.Slap();
             StretchStage();
         }
 
@@ -389,7 +390,7 @@ namespace PizzaHustle
         void Helper()
         {
             _current.dough.Fit(Menu.Radius(_current.order.size));
-            _sound.Thumps++;
+            _sound.Slap();
             SauceStage();
         }
 
@@ -457,7 +458,7 @@ namespace PizzaHustle
         {
             Step(Stage.Toppings);
             _topping = _current.order.toppings.Count > 0 ? _current.order.toppings[0] : Topping.Pepperoni;
-            _hud.Stage("Toppings", "Pick a topping from the pans or the row below, then tap the pizza, or drag to lay a trail.");
+            _hud.Stage("Toppings", "Choose a topping, then tap or drag on the pizza.");
             _hud.Buttons(("Take one off", () => _current.toppings.Undo()), ("Clear toppings", () => _current.toppings.Clear()), ("To the oven", OvenStage));
             Half(_current.order.otherHalf != null);
             ToppingChoices();
@@ -501,6 +502,7 @@ namespace PizzaHustle
             if (!_current.dough.Holds(p)) return;
             _current.toppings.Add(_topping, p, _current.dough.HeightAt(p), 0.0025f + Mathf.Min(Depth(p), 2.5f) * 0.002f);
             _laid = p;
+            _sound.Place();
         }
 
         // ---- the oven ----
@@ -684,66 +686,94 @@ namespace PizzaHustle
                 var pie = _slots[i];
                 if (pie == null) continue;
                 float before = pie.cooked;
-                // the conveyor stops when it is done
+                // the oven stops by itself at the doneness asked for, and holds it there
                 float next = before + dt * _oven.Rate * _perks.ovenSpeed;
-                pie.cooked = _perks.conveyor ? Mathf.Max(before, Mathf.Min(next, pie.Need)) : next;
+                pie.cooked = Mathf.Max(before, Mathf.Min(next, pie.Need));
                 sizzle = Mathf.Max(sizzle, Mathf.Clamp01(pie.cooked / 10f));
                 Alert(pie);
                 // only worth repainting while somebody is looking
-                if (Stage == Stage.Oven && pie.cooked - pie.painted > 0.8f) pie.Repaint();
+                if (Stage == Stage.Oven && (pie.cooked - pie.painted > 0.8f || pie.cooked >= pie.Need && pie.painted < pie.Need)) pie.Repaint();
             }
+            if (_perks.conveyor || OvenHand > 0) Unload();
             _sound.Sizzle = sizzle * (Stage == Stage.Oven ? 0.6f : 0.18f);
             if (_shift?.ev == null || !_shift.ev.ovenFault || !Baking) return;
             _fault += dt;
             if (_fault < 11f) return;
             _fault = 0f;
-            _oven.Turn(_oven.Heat + 1 + _rng.Next(2));
+            if (_oven.Heat == 0) return;
+            _oven.Turn(0);
             _sound.Play(Sfx.Warn);
-            _hud.Hint($"The thermostat jumped! Heat is now {Oven.HeatName(_oven.Heat)}. Tap the top knob.");
+            _hud.Hint("The thermostat dropped to LOW. Tap the top knob to turn it back up.");
         }
 
-        (float low, float high) Window(Pie pie) => (pie.Need - 3f - _perks.bakeForgive, pie.Need + 3f + _perks.bakeForgive);
+        public const int RackSpaces = 3;
+        // the hired hand works your shifts, not the practice kitchen
+        int OvenHand => _shift == null || (_shift.ev?.noHelp ?? false) ? 0 : Restaurant.Skill(_save, "oven");
 
-        /// <summary>One chime when it is ready, a warning before it passes, another when it burns.</summary>
+        /// <summary>The conveyor, or the oven hand, moves finished pizzas to the holding rack while it has room.</summary>
+        void Unload()
+        {
+            if (_moving) return;
+            for (int i = 0; i < 4 && _rack.Count < RackSpaces; i++)
+            {
+                var pie = _slots[i];
+                if (pie == null || pie.cooked < pie.Need) continue;
+                _slots[i] = null;
+                pie.Repaint();
+                Rest_(pie);
+                if (Stage == Stage.Oven && _loaded < 0)
+                {
+                    // the freed space takes whatever is waiting on the peel
+                    if (_current != null && _current.step == Stage.Oven) ShowOven();
+                    else OvenButtons();
+                }
+            }
+        }
+
+        static bool Ready(Pie pie) => pie.cooked >= pie.Need;
+        int SecondsLeft(Pie pie) => Mathf.CeilToInt((pie.Need - pie.cooked) / (_oven.Rate * _perks.ovenSpeed));
+        (string word, Hud.Tone tone) State(Pie pie) => Ready(pie) ? ("Ready", Hud.Tone.Ready) : ($"Baking {SecondsLeft(pie)}s", Hud.Tone.Baking);
+
+        /// <summary>One ding when it is done. It waits as long as it has to.</summary>
         void Alert(Pie pie)
         {
-            var (low, high) = Window(pie);
-            if (pie.alert == 0 && pie.cooked >= low) { pie.alert = 1; _sound.Play(Sfx.Ding); _hud.Hint($"PULL NOW: the {pie.Name.ToLowerInvariant()} is perfect!"); }
-            else if (pie.alert == 1 && !_perks.conveyor && pie.cooked >= high - 1f) { pie.alert = 2; _sound.Play(Sfx.Warn); _hud.Hint($"The {pie.Name.ToLowerInvariant()} is about to overcook!"); }
-            else if (pie.alert == 2 && pie.cooked >= 45f) { pie.alert = 3; _sound.Play(Sfx.Warn); _hud.Hint($"Burning! Get the {pie.Name.ToLowerInvariant()} out!"); }
+            if (pie.alert != 0 || !Ready(pie)) return;
+            pie.alert = 1;
+            _sound.Play(Sfx.Ding);
+            // the conveyor never gets it wrong; a green oven hand sometimes does
+            if (!_perks.conveyor && UnityEngine.Random.value < Restaurant.OverbakeChance(OvenHand))
+            {
+                pie.cooked = Mathf.Max(pie.cooked, Mathf.Min(pie.Need + 9f, 46f));
+                pie.Repaint();
+                _sound.Play(Sfx.Warn);
+                _hud.Hint("Your oven hand left one in too long. Train them to stop that.");
+            }
+            _hud.Hint($"The {pie.Name.ToLowerInvariant()} is ready.");
         }
 
-        (string word, Hud.Tone tone) State(Pie pie)
-        {
-            float t = pie.cooked;
-            var (low, high) = Window(pie);
-            if (t < 8f) return ("RAW", Hud.Tone.Baking);
-            if (t < low) return ("BAKING", Hud.Tone.Baking);
-            if (t <= high) return ("PULL NOW!", Hud.Tone.Ready);
-            return (t > 48f ? "BURNT" : "OVERDONE", Hud.Tone.Spoiled);
-        }
-
-        /// <summary>The meters under the pizzas, and the oven's reminder while the cook is elsewhere.</summary>
+        /// <summary>The signs under the pizzas, and the oven's reminder while the cook is elsewhere.</summary>
         void OvenSigns()
         {
             Pie first = null;
+            int ready = 0;
             for (int i = 0; i < 4; i++)
             {
                 var pie = _slots[i];
-                if (pie != null && (first == null || pie.cooked / pie.Need > first.cooked / first.Need)) first = pie;
-                if (pie == null || Stage != Stage.Oven) { _hud.Pill(i, false, default, "", Hud.Tone.Baking, 0f, 0f, 0f); continue; }
+                if (pie != null)
+                {
+                    if (Ready(pie)) ready++;
+                    if (first == null || pie.Need - pie.cooked < first.Need - first.cooked) first = pie;
+                }
+                if (pie == null || Stage != Stage.Oven) { _hud.Pill(i, false, default, "", "", Hud.Tone.Baking); continue; }
                 var (word, tone) = State(pie);
-                var (low, high) = Window(pie);
                 var at = Eye.WorldToScreenPoint(_oven.Slot(i) + new Vector3(0f, -0.042f, -0.30f));
-                _hud.Pill(i, true, at, $"{pie.Name} • {word}", tone, pie.cooked, low, high);
+                _hud.Pill(i, true, at, pie.Name, word, tone);
             }
-            bool counter = _work && Stage != Stage.Report && Stage != Stage.Door && Stage != Stage.Chore;
-            if (first == null || !counter) _hud.Chip(null, Hud.Tone.Baking, null);
-            else
-            {
-                var (word, tone) = State(first);
-                _hud.Chip($"OVEN ▸ {first.Name} {word}", tone, ShowOven);
-            }
+            ready += _rack.Count;
+            bool counter = _work && Stage != Stage.Report && Stage != Stage.Door && Stage != Stage.Chore && Stage != Stage.Oven;
+            if (!counter || first == null && ready == 0) _hud.Chip(null, Hud.Tone.Baking, null);
+            else if (ready > 0) _hud.Chip(ready > 1 ? $"OVEN ▸ {ready} pizzas ready" : "OVEN ▸ 1 pizza ready", Hud.Tone.Ready, ShowOven);
+            else _hud.Chip($"OVEN ▸ {first.Name} {SecondsLeft(first)}s", Hud.Tone.Baking, ShowOven);
         }
 
         /// <summary>The line of customers: their clocks run while the kitchen does.</summary>
@@ -787,7 +817,8 @@ namespace PizzaHustle
             }
 
             _hud.Fade(dt);
-            _sound.Wet = _sound.Rustle = _sound.Sizzle = 0f;
+            _sound.Wet = _sound.Rustle = _sound.Sizzle = _sound.Sauce = _sound.Cheese = 0f;
+            _sound.OvenNear = _screens.Open ? 0f : Stage == Stage.Oven ? 1f : Baking ? 0.25f : 0f;
             _hud.Visible(!_screens.Open);
             _sound.Room = Stage == Stage.Door ? 0.25f : 0.55f;
             Steam(dt);
@@ -824,7 +855,7 @@ namespace PizzaHustle
             if (!down && _down && !_onUI && Stage == Stage.Oven && _loaded >= 0 && _oven.peel.position.z > Oven.PeelOut + 0.18f) SlideIn();
             if (!down && _down && !_onUI && Stage == Stage.Stretch && !_pinMode && _moved < 0.05f && _held < 0.35f && _current.dough.Holds(_start))
             {
-                _sound.Thumps++;
+                _sound.Slap();
                 if (_current.dough.Press()) Torn();
             }
             if (!down && _down && !_onUI && Stage == Stage.Cut) CutRelease(_start, _from);
@@ -909,7 +940,8 @@ namespace PizzaHustle
                     _current.dough.pizza.sauce.Add(p.x, p.y, BrushRadius, pour / parts / (Mathf.PI * BrushRadius * BrushRadius * 0.5f));
                     Dirty(p, BrushRadius + 0.08f);
                 }
-                _sound.Wet = Mathf.Clamp01(step * 14f + (pour > 0f ? 0.2f : 0f));
+                float wet = Mathf.Clamp01(step * 14f + (pour > 0f ? 0.2f : 0f));
+                if (_sound.HasSauce) _sound.Sauce = wet; else _sound.Wet = wet;
                 if (Scooped <= 0.001f) _hud.Hint("Ladle empty. Tap the sauce pan for more.");
             }
             else if (Stage == Stage.Toppings && _moved > 0.08f && (to - _laid).magnitude > 0.19f) Lay(to);
@@ -928,7 +960,7 @@ namespace PizzaHustle
                     _current.dough.pizza.cheese.Add(p.x, p.y, 0.11f, 0.076f);
                     Dirty(p, 0.2f);
                 }
-                _sound.Rustle = 0.8f;
+                if (_sound.HasCheese) _sound.Cheese = 0.8f; else _sound.Rustle = 0.8f;
             }
         }
 

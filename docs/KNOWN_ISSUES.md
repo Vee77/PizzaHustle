@@ -9,7 +9,8 @@
 * Decor other than sign, neon, wall and box print changes numbers only.
 * Equipment other than ovens and the mixer has no model of its own.
 * The green pepper is the only ingredient that can run short.
-* Ham, pineapple, bacon, olive, chicken and basil are still painted by code.
 * Mission jobs (talk, wipe, fold, station) always give three stars.
 * Unity has no Android module installed (Android is later).
 * iPhone builds need the cloud Mac and TestFlight route, with Apple keys the user enters.
+* Restaurant scenes (your storefront, dining room, Sal's) are look-only, built from simple shapes. Framed pictures are placeholders. Not yet judged on an iPhone.
+* Sounds have not been judged by ear.

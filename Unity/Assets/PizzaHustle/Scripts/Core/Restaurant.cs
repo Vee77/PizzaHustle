@@ -39,6 +39,7 @@ namespace PizzaHustle
         {
             S("busboy", "Busboy", 40, 8, 5, "Clean tables: customers wait 10% longer."),
             S("helper", "Kitchen assistant", 80, 12, 5, "Stretches the dough for you on your shifts."),
+            S("oven", "Oven hand", 90, 12, 5, "Takes pizzas out for you. A green one leaves some in too long; a fully trained one never does."),
             S("cashier", "Cashier", 100, 14, 6, "+10% tips."),
             S("maker", "Pizza maker", 260, 30, 7, "Bakes extra orders that sell while you work."),
             S("driver", "Delivery driver", 200, 22, 7, "Adds delivery sales every day."),
@@ -47,6 +48,8 @@ namespace PizzaHustle
 
         /// <summary>Skill 1-3 is stored as repeats of the id in the save.</summary>
         public static int Skill(SaveData s, string id) => s.staff.FindAll(x => x == id).Count;
+        /// <summary>How often the oven hand leaves a pizza in too long: often when green, never fully trained.</summary>
+        public static float OverbakeChance(int skill) => skill == 1 ? 0.25f : skill == 2 ? 0.1f : 0f;
         public static int TrainCents(Staff p, int skill) => p.hireCents * (skill + 1) / 2;
 
         public static bool Hire(SaveData s, Staff p)

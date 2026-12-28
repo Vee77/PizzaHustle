@@ -83,9 +83,9 @@ namespace PizzaHustle
                     if (dv > 0f && r > 0.30f && r < 0.74f)
                     {
                         float fan = Mathf.Abs(Mathf.Sin(Mathf.Atan2(dv, du) * 26f));
-                        flesh = Color.Lerp(flesh, Look.Hex(done ? 0x6e4628 : 0xa98a6c), fan * 0.65f);
+                        flesh = Color.Lerp(flesh, Look.Hex(done ? 0x6e4628 : 0x7a5636), fan * 0.65f);
                     }
-                    return r > 0.80f ? Color.Lerp(flesh, Look.Hex(done ? 0x5a3315 : 0x9d7650), Mathf.Clamp01((r - 0.80f) * 9f)) : flesh;
+                    return r > 0.80f ? Color.Lerp(flesh, Look.Hex(done ? 0x5a3315 : 0x6b4526), Mathf.Clamp01((r - 0.80f) * 9f)) : flesh;
                 }
                 case Topping.Onion:
                     return Color.Lerp(Look.Hex(done ? 0x9a5678 : 0xb77aa6), Look.Hex(done ? 0xe6c9b0 : 0xf1e4ea), Mathf.Clamp01(Look.Noise(u * 40f, v * 3f) * 1.6f - 0.2f));

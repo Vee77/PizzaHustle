@@ -216,7 +216,14 @@ namespace PizzaHustle
             yield return Until(0, 25f);
             yield return new WaitForSeconds(0.3f);
             yield return Shot("26_two_in_the_oven");
+            Check("one is ready while the other is still baking", _app.InOven(0).cooked >= _app.InOven(0).Need && _app.InOven(1).cooked < _app.InOven(1).Need, "");
             Check("two bake at once", _app.InOven(0) != null && _app.InOven(1) != null, "");
+            Time.timeScale = 8f;
+            yield return new WaitForSeconds(45f);
+            Time.timeScale = 1f;
+            Check("left long past done, both hold at their doneness",
+                _app.InOven(0).cooked == _app.InOven(0).Need && _app.InOven(1).cooked == _app.InOven(1).Need,
+                $"{_app.InOven(0).cooked:0.0} and {_app.InOven(1).cooked:0.0} s");
             // tapping the pizza itself takes it out
             App.Finger = (true, _app.Eye.WorldToScreenPoint(_app.Stove.Slot(0) + Vector3.up * 0.02f));
             yield return null;
@@ -288,6 +295,13 @@ namespace PizzaHustle
             Check("stretching far past the size does tear it", _app.Dough.pizza.tears > 0, $"radius {_app.Dough.Mean:0.00} tears {_app.Dough.pizza.tears}");
             _app.Door();
 
+            // Sal's, before there is a place of your own
+            _app.Visit(false); yield return new WaitForSeconds(0.6f); yield return Shot("40_sals_front");
+            _app.Visit(true); yield return new WaitForSeconds(0.6f); yield return Shot("41_sals_inside");
+            _app.Begin(Missions.All[0]); yield return new WaitForSeconds(0.6f); yield return Shot("42_meet_sal");
+            Check("Sal meets you at Sal's", _app.Visiting, "");
+            _app.Door();
+
             // ownership, staff, decor and the big oven
             _app.Save.rank = 8; _app.Save.cents = 2000000;
             _app.ShowRestaurant(); yield return null; yield return Shot("32_lease");
@@ -301,6 +315,11 @@ namespace PizzaHustle
             _app.Menus.Close();
             yield return new WaitForSeconds(1.2f);
             yield return Shot("34_your_own_place");
+            _app.Visit(false); yield return new WaitForSeconds(0.6f); yield return Shot("38_storefront");
+            _app.Visit(true); yield return new WaitForSeconds(0.6f); yield return Shot("39_dining_room");
+            Check("the owner can look around the place", _app.Visiting, "");
+            _app.Door(); yield return new WaitForSeconds(0.3f);
+            Check("leaving puts the place away", !_app.Visiting, "");
             Check("the sign carries the shop name", GameObject.Find("name") != null, "");
             Check("all equipment can be owned", _app.Save.upgrades.Count == Shop.All.Count && _app.Stove.slots == 4, $"{_app.Save.upgrades.Count} of {Shop.All.Count}");
 
@@ -322,9 +341,19 @@ namespace PizzaHustle
             yield return new WaitForSeconds(0.5f);
             yield return Shot("35_double_deck_full");
             Check("four bake at once in the double deck", _app.InOven(3) != null, "");
-            float at = _app.InOven(3).cooked;
-            yield return Until(0, 30f);
-            Check("the conveyor stops a pizza at perfect", _app.InOven(0).cooked <= _app.InOven(0).Need + 0.5f, $"{_app.InOven(0).cooked:0.0} s");
+            Time.timeScale = 8f;
+            yield return new WaitForSeconds(40f);
+            Time.timeScale = 1f;
+            int inside = 0;
+            for (int k = 0; k < 4; k++)
+                if (_app.InOven(k) != null)
+                {
+                    inside++;
+                    if (_app.InOven(k).cooked != _app.InOven(k).Need) Check("a pizza waiting for rack room holds at done", false, $"{_app.InOven(k).cooked:0.0} s");
+                }
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("35b_conveyor_rack_full");
+            Check("the conveyor fills the rack and the rest wait safely", _app.Resting == App.RackSpaces && inside == 4 - App.RackSpaces, $"rack {_app.Resting}, oven {inside}");
             _app.Door();
 
             // every topping on one pie, raw and baked, in a brick-walled place
@@ -359,7 +388,9 @@ namespace PizzaHustle
             int where = 0;
             for (int i = 0; i < 4; i++) if (_app.InOven(i) != null) where = i;
             yield return Until(where, _app.InOven(where).Need);
-            _app.PullOut(where);
+            // with a conveyor it is already waiting on the rack
+            if (_app.InOven(where) == null) _app.Resume();
+            else _app.PullOut(where);
             while (_app.Stage != Stage.Cut) yield return null;
             yield return new WaitForSeconds(0.6f);
             yield return Shot("37_all_toppings_baked");
@@ -475,7 +506,8 @@ namespace PizzaHustle
                 Time.timeScale = 8f;
                 while (pie.cooked < pie.Need - 0.6f && Time.realtimeSinceStartup < limit) yield return null;
                 Time.timeScale = 3f;
-                _app.PullOut(ready);
+                if (_app.InOven(ready) == null) _app.Resume();
+                else _app.PullOut(ready);
                 while (_app.Stage != Stage.Cut && Time.realtimeSinceStartup < limit) yield return null;
                 Time.timeScale = 1f;
                 yield return FinishOne(m, limit);
@@ -639,12 +671,8 @@ namespace PizzaHustle
         {
             _app.ShowOven();
             Time.timeScale = 6f;
-            while (_app.InOven(slot) != null && _app.InOven(slot).cooked < seconds)
-            {
-                // a conveyor stops short of what was asked for
-                if (_app.Perks.conveyor && _app.InOven(slot).cooked >= _app.InOven(slot).Need) break;
+            while (_app.InOven(slot) != null && _app.InOven(slot).cooked < Mathf.Min(seconds, _app.InOven(slot).Need))
                 yield return null;
-            }
             if (_app.Perks.conveyor) yield return new WaitForSeconds(2f);
             Time.timeScale = 1f;
         }

@@ -129,7 +129,9 @@ namespace PizzaHustle
                     ("Medium box", () => Package(PizzaSize.Medium, false)), ("Small box", () => Package(PizzaSize.Small, false)));
                 return;
             }
-            _hud.Stage("Finish the order", pizza.plated ? "Add anything extra, then take it out to the table." : "Sauce cup if asked, stick the ticket on, hand it over.");
+            _hud.Stage("Finish the order", pizza.plated ? "Add anything extra, then take it out to the table."
+                : pizza.box < _shown.order.size ? $"That box is too small for a {_shown.order.size.ToString().ToLowerInvariant()}. It's squashed in!"
+                : "Sauce cup if asked, stick the ticket on, hand it over.");
             var list = new List<(string, System.Action)> { ("Change packaging", Unpack), (pizza.sauceCup ? "Remove sauce cup" : "Add sauce cup", AddCup) };
             if (!pizza.plated) list.Add((pizza.ticketOn ? "Ticket is on" : "Stick ticket on", StickTicket));
             list.Add((pizza.plated ? "Serve it" : "Hand it over", HandOver));
@@ -163,6 +165,14 @@ namespace PizzaHustle
             }
             else
             {
+                // too small a box crams the pizza in
+                float fit = Menu.Radius(size) / pizza.radius;
+                if (size < _shown.order.size && fit < 0.98f)
+                {
+                    _squeezed = _shown.dough.body.transform;
+                    _squeezed.localScale = new Vector3(fit, 1f, fit);
+                    _sound.Slap();
+                }
                 Shapes.Box(_box, _cardboard, new Vector3(0, 0.0005f, 0), new Vector3(half * 2f, 0.002f, half * 2f), 0.0008f);
                 foreach (int s in new[] { -1, 1 })
                 {
@@ -208,8 +218,12 @@ namespace PizzaHustle
             BoxButtons();
         }
 
+        Transform _squeezed;
+
         void Unpacked()
         {
+            if (_squeezed) _squeezed.localScale = Vector3.one;
+            _squeezed = null;
             if (_box) Destroy(_box.gameObject);
             if (_cup) Destroy(_cup.gameObject);
             if (_label) Destroy(_label.gameObject);
@@ -282,7 +296,7 @@ namespace PizzaHustle
         void Report()
         {
             var pie = _shown;
-            var served = _shift.Serve(_save, pie.ticket, pie.dough.pizza, new Forgive { bake = _perks.bakeForgive, slice = _perks.sliceForgive }, _perks.tips);
+            var served = _shift.Serve(_save, pie.ticket, pie.dough.pizza, new Forgive { slice = _perks.sliceForgive }, _perks.tips);
             pie.served = true;
             var earned = Achievements.Check(_save);
             Keep();

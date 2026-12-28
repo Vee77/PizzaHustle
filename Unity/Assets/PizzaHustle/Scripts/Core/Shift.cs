@@ -89,6 +89,7 @@ namespace PizzaHustle
             save.streak = r.score.total >= 85 ? save.streak + 1 : 0;
             save.bestStreak = Math.Max(save.bestStreak, save.streak);
             int tip = Customers.Tip(r.mood, r.price);
+            if (r.score.squished) tip = 0;                  // nobody tips for a squashed pizza
             if (tip > 0) tip += Math.Clamp(save.streak - 1, 0, 5) * 50;
             r.tip = (int)(tip * tipScale * (ev?.tips ?? 1f) * (1f + 0.1f * Restaurant.Skill(save, "cashier")));
             if (r.score.rating == Rating.Perfect) { perfects++; save.perfects++; }
@@ -115,7 +116,6 @@ namespace PizzaHustle
             {
                 Goal.Average => served > 0 && Average >= mission.target,
                 Goal.Perfects => perfects >= mission.target,
-                Goal.NoBurnt => burnt == 0 && served > 0,
                 Goal.Streak => bestRun >= mission.target,
                 Goal.Tips => tipCents >= mission.target,
                 Goal.Time => served == tickets.Count && seconds <= mission.target,

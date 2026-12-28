@@ -37,6 +37,7 @@ namespace PizzaHustle
         public Sprite face;
         public float scroll = 1f;
         public bool overKitchen;                // the kitchen shows through, dimmed (in the middle of a shift)
+            public float dim = 0.82f;              // how dark that is
 
         public Row Add(string title, string sub = "", string button = null, Action act = null, bool enabled = true, bool mark = false)
         {
@@ -95,7 +96,7 @@ namespace PizzaHustle
             var canvas = ((RectTransform)_canvas.transform).rect.size;
 
             // behind everything; this also stops taps reaching the kitchen
-            var dim = Art.Flat(root, new Color(0.07f, 0.045f, 0.035f, page.overKitchen ? 0.82f : 1f)).In(-50, -50, -50, -50);
+            var dim = Art.Flat(root, new Color(0.07f, 0.045f, 0.035f, page.overKitchen ? page.dim : 1f)).In(-50, -50, -50, -50);
             dim.raycastTarget = true;
             if (!page.overKitchen)
             {
@@ -270,7 +271,7 @@ namespace PizzaHustle
             float subHigh = 0f;
             if (row.sub.Length > 0)
             {
-                var sub = Art.Words(on, Art.Body, 23, row.enabled ? Art.Ink : Art.Faded, TextAnchor.UpperLeft, row.sub).At(TopLeft, leftRoom, -14 - titleHigh, textWide, 30);
+                var sub = Art.Words(on, Art.Body, 23, row.enabled ? Art.Ink : Color.Lerp(Art.Faded, Art.Ink, 0.6f), TextAnchor.UpperLeft, row.sub).At(TopLeft, leftRoom, -14 - titleHigh, textWide, 30);
                 subHigh = sub.preferredHeight;
                 sub.rectTransform.sizeDelta = new Vector2(textWide, subHigh);
             }

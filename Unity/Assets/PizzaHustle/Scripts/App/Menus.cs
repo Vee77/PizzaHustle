@@ -69,7 +69,7 @@ namespace PizzaHustle
             var r = Career.Ranks[_save.rank];
             p.Add($"{r.title}", $"Wage {Career.Money(r.wageCents)} a shift. {r.perk}", null, null, true, true).picture = null;
             p.rows[0].icon = Art.Badge(_save.rank); p.rows[0].tint = Color.white;
-            p.Add("Record", $"{_save.orders} served · {_save.perfects} perfect · {_save.burnt} burnt · {_save.refused} refused\n{_save.shifts} shifts · best streak {_save.bestStreak} · tips {Career.Money(_save.tipsTotal)} · earned {Career.Money(_save.earnedTotal)}");
+            p.Add("Record", $"{_save.orders} served · {_save.perfects} perfect · {_save.refused} refused\n{_save.shifts} shifts · best streak {_save.bestStreak} · tips {Career.Money(_save.tipsTotal)} · earned {Career.Money(_save.earnedTotal)}");
             for (int i = 0; i < Career.Ranks.Length; i++)
             {
                 var k = Career.Ranks[i];
@@ -130,7 +130,11 @@ namespace PizzaHustle
 
         void Talk(Mission m)
         {
+            // Sal meets you at the door, then shows you round
+            if (!_save.ownsShop) StandIn(_talk > 0);
             var p = Sheet("SAL, THE MANAGER", Welcome[_talk]);
+            p.overKitchen = !_save.ownsShop;
+            p.dim = 0.3f;
             p.face = Portraits.Face("Sal the manager", _talk == 1 ? Mood.Disappointed : Mood.Satisfied);
             p.foot.Add((_talk + 1 < Welcome.Length ? "Next" : "Yes, boss", () =>
             {
@@ -157,6 +161,7 @@ namespace PizzaHustle
 
         public void CompleteJob(Mission m)
         {
+            if (_place) { FrontView(); Bare(); }
             bool first = !_save.done.Contains(m.id);
             _save.Complete(m.id, 3);
             int pay = first ? m.rewardCents : 0, xp = first ? m.rewardXp : 0;
@@ -201,7 +206,7 @@ namespace PizzaHustle
             var m = shift.mission;
             var p = Sheet(m == null ? "CLOSING TIME" : r.passed ? "MISSION COMPLETE" : "NOT THIS TIME",
                 m == null ? "" : r.passed ? $"{m.title}  {new string('★', r.stars)}" : $"{m.title}: {m.GoalText()}. Have another go.");
-            p.Add("The shift", $"Served {shift.served} · perfect {shift.perfects} · refused {shift.refused} · walked out {shift.walked} · burnt {shift.burnt}\nAverage score {shift.Average} · time {(int)shift.seconds / 60}:{(int)shift.seconds % 60:00}");
+            p.Add("The shift", $"Served {shift.served} · perfect {shift.perfects} · refused {shift.refused} · walked out {shift.walked}\nAverage score {shift.Average} · time {(int)shift.seconds / 60}:{(int)shift.seconds % 60:00}");
             p.Add($"Take home {Career.Money(r.total)}", $"Wage {Career.Money(r.wage)} · tips {Career.Money(shift.tipCents)} · mission {Career.Money(r.reward)} · bonus {Career.Money(r.bonus)}\n+{r.xp} XP", null, null, true, true);
             if (r.books is Restaurant.Books b)
                 p.Add($"{_save.shopName}: profit {Career.Money(b.Profit)}", $"Sales {Career.Money(b.sales)} · food {Career.Money(b.ingredients)} · wages {Career.Money(b.wages)}\nRent {Career.Money(b.rent)} · utilities {Career.Money(b.utilities)} · repairs {Career.Money(b.repairs)}");
@@ -267,6 +272,8 @@ namespace PizzaHustle
                 var b = Restaurant.Day(_save, 0, 0.8f);
                 p.Add("A typical day, before your own sales", $"Sales {Career.Money(b.sales)} · food {Career.Money(b.ingredients)} · wages {Career.Money(b.wages)} · rent {Career.Money(b.rent)} · utilities {Career.Money(b.utilities)}\nAbout {Career.Money(b.Profit)} a day. It is booked each time you clock out.", null, null, true, true);
                 p.Add("How to grow it", "Seats and charm bring customers. Staff add sales but draw wages. Your own cooking sets the reputation.");
+                p.Add("Step outside", "See the front of your shop from across the street.", "Storefront", () => Visit(false));
+                p.Add("Look around", "The dining room, with everything you have bought for it.", "Dining room", () => Visit(true));
                 p.Add("Name", _save.shopName, "Rename", () => { _placeTab = "Name"; ShowRestaurant(); });
             }
             else if (_placeTab == "Name")
@@ -319,6 +326,7 @@ namespace PizzaHustle
             if (_nameDraft.Length == 0) _nameDraft = Restaurant.Names[0];
             bool rank = _save.rank >= Restaurant.NeedsRank, money = _save.cents >= Restaurant.PriceCents;
             var p = Sheet("A PLACE OF YOUR OWN", "A small storefront on the corner, lease and keys.");
+            p.Add("Sal's Pizza", "Where you work until you have a place of your own.", "Look around", () => Visit(false));
             p.field = _nameDraft;
             p.typed = v => _nameDraft = v;
             p.Add(Career.Money(Restaurant.PriceCents) + " to sign", !rank ? $"The bank wants a {Career.Ranks[Restaurant.NeedsRank].title} at least." : !money ? $"You have {Career.Money(_save.cents)}." : "Name it above, then sign.",
@@ -402,6 +410,46 @@ namespace PizzaHustle
             Door();
         }
 
+        // ---- looking at your own place ----
+        Transform _place;
+
+        /// <summary>The storefront or the dining room, with nothing over it but the way back.</summary>
+        /// <summary>Your own place once you have one; until then, Sal's where you work.</summary>
+        public void Visit(bool inside)
+        {
+            _screens.Close();
+            StandIn(inside);
+            Bare();
+            bool own = _save.ownsShop;
+            _hud.Stage(own ? (inside ? "Your dining room" : _save.shopName) : "Sal's Pizza", "");
+            _hud.Buttons((inside ? "Outside" : "Inside", () => Visit(!inside)), ("Back", () => { FrontView(); Bare(); ShowRestaurant(); }));
+        }
+
+        // builds the place and points the camera at it
+        void StandIn(bool inside)
+        {
+            LeavePlace();
+            bool own = _save.ownsShop;
+            _place = own ? (inside ? Places.Dining(transform, _save) : Places.Storefront(transform, _save, _save.shopName))
+                : (inside ? Places.SalsInside(transform) : Places.SalsFront(transform));
+            _work = false;
+            Kitchen.splash.gameObject.SetActive(false);
+            var o = Places.Origin;
+            if (inside) Look_(o + new Vector3(0.15f, 1.5f, -0.9f), o + new Vector3(-0.1f, 1.22f, 3.2f), own ? 41f : 39f, true);
+            else if (own) Look_(o + new Vector3(0.6f, 1.75f, -7.3f), o + new Vector3(-0.15f, 1.9f, 0f), 34f, true);
+            else Look_(o + new Vector3(-0.1f, 1.7f, -7.0f), o + new Vector3(-0.1f, 1.8f, 0f), 32f, true);
+        }
+
+        public bool Visiting => _place;
+
+        void LeavePlace()
+        {
+            if (!_place) return;
+            _place.gameObject.SetActive(false);
+            Destroy(_place.gameObject);
+            _place = null;
+        }
+
         // ---- what ownership and equipment look like ----
         Transform _dress;
 
@@ -428,7 +476,7 @@ namespace PizzaHustle
             var letters = new GameObject("name").transform;
             letters.SetParent(_dress, false);
             letters.localPosition = mid + Vector3.back * 0.014f;
-            Props.Print(letters, _save.shopName.ToUpperInvariant(), Vector3.zero, Mathf.Min(0.0105f, 0.11f / Mathf.Max(10, _save.shopName.Length)), new Color(0.98f, 0.82f, 0.45f));
+            Props.Print(letters, _save.shopName.ToUpperInvariant(), Vector3.zero, Mathf.Min(0.0145f, 0.16f / Mathf.Max(10, _save.shopName.Length)), new Color(0.98f, 0.82f, 0.45f));
             if (_save.decor.Contains("neon"))
             {
                 var tube = Look.Emit(new Color(1f, 0.16f, 0.12f), 2.6f);

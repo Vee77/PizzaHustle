@@ -45,7 +45,7 @@ namespace PizzaHustle.EditorTools
                 t.isReadable = surface;
                 t.mipmapEnabled = !surface;
                 t.wrapMode = surface ? UnityEngine.TextureWrapMode.Mirror : UnityEngine.TextureWrapMode.Clamp;
-                t.maxTextureSize = surface || assetPath.EndsWith("_strip.png") ? 1024 : 256;
+                t.maxTextureSize = surface || assetPath.EndsWith("_strip.png") || assetPath.EndsWith("olive.png") ? 1024 : 512;
                 t.textureCompression = surface ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
                 return;
             }
