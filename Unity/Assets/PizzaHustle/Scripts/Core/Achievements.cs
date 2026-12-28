@@ -37,7 +37,41 @@ namespace PizzaHustle
             var got = new List<Achievement>();
             foreach (var a in All)
                 if (!s.achievements.Contains(a.id) && a.met(s)) { s.achievements.Add(a.id); s.Earn(a.rewardCents); got.Add(a); }
+            foreach (var c in Challenges.All)
+                while (c.Done(s) >= c.Target(s))
+                {
+                    var won = new Achievement { id = c.id, name = "Challenge: " + c.Text(s), text = "Done.", rewardCents = c.Reward(s) };
+                    s.challengeFrom[c.slot] += c.Target(s);
+                    s.challengeLevel[c.slot]++;
+                    s.Earn(won.rewardCents);
+                    got.Add(won);
+                }
             return got;
         }
+    }
+
+    /// <summary>Goals that come round again, a little bigger each time.</summary>
+    public class Challenge
+    {
+        public string id;
+        public int slot, step, cents;
+        public Func<SaveData, int> stat;
+        public Func<int, string> words;
+
+        public int Level(SaveData s) => s.challengeLevel[slot];
+        public int Target(SaveData s) => step * (Math.Min(Level(s), 4) + 1);
+        public int Reward(SaveData s) => cents * (Math.Min(Level(s), 4) + 1);
+        public int Done(SaveData s) => stat(s) - s.challengeFrom[slot];
+        public string Text(SaveData s) => words(Target(s));
+    }
+
+    public static class Challenges
+    {
+        public static readonly Challenge[] All =
+        {
+            new() { id = "serve", slot = 0, step = 10, cents = 1500, stat = s => s.orders, words = n => $"Serve {n} pizzas" },
+            new() { id = "perfects", slot = 1, step = 3, cents = 2000, stat = s => s.perfects, words = n => $"Make {n} perfect pizzas" },
+            new() { id = "tips", slot = 2, step = 2000, cents = 1000, stat = s => s.tipsTotal, words = n => $"Earn {Career.Money(n)} in tips" },
+        };
     }
 }

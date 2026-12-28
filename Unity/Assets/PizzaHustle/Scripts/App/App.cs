@@ -727,7 +727,9 @@ namespace PizzaHustle
             var pie = Stage == Stage.Report ? null : Stage == Stage.Cut || Stage == Stage.Box ? _shown : _current;
             int waiting = _shift.tickets.FindAll(t => !t.gone && !t.started).Count;
             int done = _shift.served + _shift.refused + _shift.walked;
-            string words = $"Order {Mathf.Min(done + 1, _shift.tickets.Count)} of {_shift.tickets.Count}  ·  {waiting} waiting";
+            var next = _shift.Next();
+            string words = $"Order {Mathf.Min(done + 1, _shift.tickets.Count)} of {_shift.tickets.Count}  ·  {waiting} waiting"
+                + (next == null ? "" : $"\nNext: {next.order.size} {next.order.title.ToLowerInvariant()}");
             _hud.Queue(words, pie?.ticket == null || pie.ticket.patience <= 0f ? -1f : pie.ticket.Share);
         }
 

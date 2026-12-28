@@ -194,9 +194,9 @@ namespace PizzaHustle
             if (_queue == null)
             {
                 if (words == null) return;
-                var back = Banner("queue", new Vector2(0, 1), new Vector2(20, -264), new Vector2(322, 66));
+                var back = Banner("queue", new Vector2(0, 1), new Vector2(20, -264), new Vector2(322, 82));
                 _queue = back.gameObject;
-                _queueText = Label(_queue.transform, _title, 19, Cream, TextAnchor.UpperCenter);
+                _queueText = Label(_queue.transform, _title, 17, Cream, TextAnchor.UpperCenter);
                 Stretch(_queueText.rectTransform, 8, 10);
                 var track = Place(Panel(_queue.transform, "track", Look.Hex(0x2a1a14)), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(280, 10));
                 track.raycastTarget = false;

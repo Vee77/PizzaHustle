@@ -1,42 +1,34 @@
 # Systems
-Code lives in Unity/Assets/PizzaHustle/Scripts.
 
-| System (brief name) | Where | State |
-|---|---|---|
-| IngredientDatabase, RecipeDatabase | Core/Menu.cs | built, self-tested |
-| OrderManager | Core/Orders.cs | built, self-tested |
-| Pizza state (what was actually made) | Core/Pizza.cs | built, self-tested |
-| QualityEvaluationSystem | Core/Quality.cs | built, self-tested |
-| EconomyManager, CareerManager, SaveManager | Core/Career.cs | built, self-tested |
-| PizzaPreparationController | App/App.cs, Dough.cs, Cheese.cs | dough, sauce, cheese, toppings built |
-| OvenController | App/Oven.cs, App.cs | built |
-| Slicing, Packaging controllers | App/ | not started |
-| AudioManager | App/Sound.cs | first synth sounds |
-| TutorialManager | App/ | hint line only |
-| Customer, Equipment, Inventory, Employee, Restaurant, Event managers | Phase 2+ | not started |
+Code lives in `Unity/Assets/PizzaHustle/Scripts`. `Core` never touches scenes or input, so it is tested headless.
 
-Rule: Core never touches scenes or input, so it can be tested headless. Stations only write into the Pizza state; Quality only reads it.
-Menu data is plain C# tables for now (one file, easy to edit); move to ScriptableObjects when art has to be attached per item.
+| Area | Files |
+|---|---|
+| Numbers, recipes, tickets | Core/Menu, Recipes, Orders |
+| What was made and how it is judged | Core/Pizza, Quality |
+| Shift, customers, events | Core/Shift, Customers, Events |
+| Career, save, shop, restaurant, achievements | Core/Career, Shop, Restaurant, Achievements |
+| Campaign data | Core/Missions |
+| Kitchen flow, oven, finishing, chores | App/App, Finishing, Chores, Steam, Oven, Dough, Cheese, Toppings, Kitchen |
+| Screens | App/Screens (page builder), Menus, Hud, Portraits |
+| Sound | App/Sound |
+| Development builds only | App/DevMode, AutoTest |
 
-## Prep controls
-- Portion: tap a dough ball or a size button.
-- Hands: drag outward from inside the dough; tap presses. Rolling pin: back and forth, makes thin crust.
-- Past about 114% of the portion size, or one side yanked, it tears (at most 3).
-- Sauce: tap the pan for a ladleful (half a medium), spread by dragging.
-- Cheese: hold and move.
-- The kitchen, textures and sounds are all made in code (no asset files yet).
+## Adding content
+* Recipe: one line in `Recipes.All`.
+* Mission: one `S(...)` line in `Missions.Build`. Order spec: `recipe@size,thin,well,xc,lc,nc,xs,ls,ns,xt,lt,sq,4,6,8,dine,cup`, `half:a+b`, or `*` for random.
+* Equipment: one line in `Shop.All` and its effect in `Shop.PerksOf`.
+* Save: only ever add fields to `SaveData`, so old saves keep loading.
 
-## Toppings and oven
-- Tap a pan, then tap or drag on the pizza. Take one off / Clear.
-- Peel: drag up or Slide it in. Tap a baking pizza to take it out. No door.
-- Heat (tap the upper knob): low/medium/high = 0.75/1/1.35 of normal speed.
-- A tag under each pizza: baking (with bar), ready, overdone, burnt.
-- Two slots. Start the next order while one bakes; a sign at the counter shows the oven and takes you there.
+## Controls
+* Dough: tap a ball; drag outward to stretch, tap to press; rolling pin makes thin crust.
+* Sauce: tap the pan for a ladle, drag to spread. Cheese: hold and move.
+* Toppings: pick a pan or a chip, tap or drag.
+* Oven: drag up or "Slide it in"; tap a pizza to take it out; tap the upper knob for heat.
+* Slicing: drag straight across. Boxing: buttons.
 
-## Scoring
-Weighted parts, each 0-1: ingredients, dough, sauce, cheese, topping spread, bake, slicing, box and extras, special instructions, time.
-Poor < 50, Acceptable < 70, Good < 85, Excellent < 95, Perfect.
+## Testing
+`test.ps1` runs rule tests, builds the development player and plays it. `-Core` rules only, `-NoBuild` replay, `-Release` the player's build.
 
 ## Reused from Fade District (copied, never edited there)
-Patterns: saves kept in memory during automated tests, code-synthesised sound, scripted build and self-test.
-Pipeline: cloud-Mac TestFlight build (iphone.ps1 + ci/ios.yml).
+Code-synthesised sound, scripted build and self-test, cloud-Mac TestFlight pipeline (iphone.ps1 + ci/ios.yml).

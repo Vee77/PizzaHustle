@@ -22,6 +22,7 @@ namespace PizzaHustle
         public string shopName = "";
         public float volume = 0.8f;
         public int lastDayProfit;
+        public List<int> challengeLevel = new() { 0, 0, 0 }, challengeFrom = new() { 0, 0, 0 };
         public List<string> offMenu = new();             // recipes the owner took off the menu
 
         public bool Has(string upgrade) => upgrades.Contains(upgrade);

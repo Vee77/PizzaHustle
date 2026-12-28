@@ -82,6 +82,10 @@ namespace PizzaHustle.EditorTools
 
             Careful(rng);
 
+            var c = new SaveData { orders = 10 };
+            Achievements.Check(c);
+            Say("a challenge pays, then asks for more", c.cents >= 1500 && Challenges.All[0].Target(c) == 20 && Challenges.All[0].Done(c) == 0);
+
             var fresh = new SaveData();
             var first = new Shift(fresh, Missions.All[4], rng, Shop.PerksOf(fresh));
             first.Serve(fresh, first.tickets[0], new Pizza(), default, 1f);

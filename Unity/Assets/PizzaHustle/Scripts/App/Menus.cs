@@ -45,7 +45,7 @@ namespace PizzaHustle
             p.Add("Equipment shop", $"{_save.upgrades.Count} of {Shop.All.Count} owned.", "Shop", () => ShowShop(_shopGroup));
             p.Add(_save.ownsShop ? "Your restaurant" : "A place of your own", _save.ownsShop ? $"Yesterday's profit: {Career.Money(_save.lastDayProfit)}." : $"Opens at {Career.Ranks[Restaurant.NeedsRank].title}. {Career.Money(Restaurant.PriceCents)} to sign the lease.", "Open", ShowRestaurant);
             p.Add("Recipe book", $"{Recipes.Unlocked(_save.rank).Count} of {Recipes.All.Count} on the menu.", "Read", ShowRecipes);
-            p.Add("Achievements", $"{_save.achievements.Count} of {Achievements.All.Length} earned.", "See", ShowAwards);
+            p.Add("Achievements and challenges", $"{_save.achievements.Count} of {Achievements.All.Length} earned.", "See", ShowAwards);
             p.Add("Settings", "Sound, and starting over.", "Open", ShowSettings);
             DevRow(p);
             Show(p);
@@ -353,6 +353,8 @@ namespace PizzaHustle
         public void ShowAwards()
         {
             var p = Sheet("ACHIEVEMENTS", $"{_save.achievements.Count} of {Achievements.All.Length}");
+            foreach (var c in Challenges.All)
+                p.Add($"Challenge: {c.Text(_save)}", $"{(c.stat == null ? "" : c.id == "tips" ? Career.Money(c.Done(_save)) : c.Done(_save).ToString())} so far. Reward {Career.Money(c.Reward(_save))}, then a bigger one.", null, null, true, true);
             foreach (var a in Achievements.All)
             {
                 bool got = _save.achievements.Contains(a.id);

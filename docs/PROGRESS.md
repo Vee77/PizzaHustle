@@ -13,3 +13,4 @@
 - Oven rebuilt to the user's second mockup (reference 10): two slots, status tags, tap to remove, bake while prepping. All checks pass.
 - Next: slicing, then boxing and the full order score with pay.
 - Graphics pass 1 (2026-12-28): scanned CC0 steel and wood (docs/LICENSES.md), ambient occlusion, irregular crust, four baking looks, shreds melting one by one, new pepperoni/mushroom skins, modelled peel, shakers, oil bottle and knobs, residue in the oven, screen fits squarer displays. Not tested on an iPhone.
+- Overnight (2026-12-28): slicing, boxing, customers, shifts, 57 missions, 10 ranks, shop, restaurant, achievements and challenges, oven meters, more toppings and sauces, menus, developer mode, release and development builds. Details in OVERNIGHT_REPORT.md. Not yet played by the user or run on a phone.
