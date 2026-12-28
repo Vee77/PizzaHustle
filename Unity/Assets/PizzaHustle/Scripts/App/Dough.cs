@@ -143,7 +143,7 @@ namespace PizzaHustle
             for (int s = 0; s < Spokes; s++)
             {
                 float off = Mathf.DeltaAngle(s * 360f / Spokes, angle * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-                _radius[s] += outward * stretch * give * (0.55f * Mathf.Exp(-off * off / 0.55f) + 0.1f);
+                _radius[s] += outward * stretch * give * Follows(s) * (0.55f * Mathf.Exp(-off * off / 0.55f) + 0.1f);
             }
             _pulled += outward;
             Relax(0.18f);
@@ -162,7 +162,7 @@ namespace PizzaHustle
             {
                 float a = s * Mathf.PI * 2f / Spokes;
                 float along = Mathf.Abs(Mathf.Cos(a) * dir.x + Mathf.Sin(a) * dir.y);
-                _radius[s] += length * stretch * give * 0.2f * (0.25f + along * along);
+                _radius[s] += length * stretch * give * Follows(s) * 0.2f * (0.25f + along * along);
             }
             _rolled += length;
             Relax(0.3f);
@@ -179,7 +179,13 @@ namespace PizzaHustle
         }
 
         // dough past its size fights back
-        float Give() => Mean < Natural ? 1f : Mathf.Lerp(0.7f, 0.35f, (Mean - Natural) / 0.15f);
+        float Give() => Mean < Natural ? 1f : Mathf.Lerp(0.25f, 0.08f, (Mean - Natural) / 0.15f);
+
+        // a side that has run ahead of the rest stops following, so working one spot makes it lopsided, never torn
+        float Follows(int s) => Mathf.Clamp01(1f - (_radius[s] - Mean - 0.03f) / 0.11f);
+
+        /// <summary>Wider than it should be: carry on and it will give way.</summary>
+        public bool Thinning => !sturdy && Mean > Natural * 1.11f;
 
         void Relax(float k)
         {
@@ -197,10 +203,10 @@ namespace PizzaHustle
                 max = Mathf.Max(max, _radius[s]);
             }
             Shape();
-            // too far in one direction, or too far altogether: it strains, then gives way
-            bool stretched = Mean > Natural * 1.14f || max > Mean * 1.3f + 0.04f;
+            // only dough worked well past its size tears, and only after a good deal more pulling
+            bool stretched = Mean > Natural * 1.2f;
             _strain = stretched ? _strain + effort : Mathf.Max(0f, _strain - effort);
-            if (sturdy || _strain < 0.14f || pizza.tears >= 3 || max < _tornAt + 0.08f) return false;
+            if (sturdy || _strain < 1f || pizza.tears >= 3 || max < _tornAt + 0.08f) return false;
             _strain = 0f;
             _tornAt = max;
             pizza.tears++;

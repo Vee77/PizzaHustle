@@ -302,7 +302,7 @@ namespace PizzaHustle
             ticket.began = ticket.waited;
             _current = new Pie(ticket.order, transform) { ticket = ticket };
             _current.dough.stretch = _perks.stretch;
-            _current.dough.sturdy = _perks.noTear;
+            _current.dough.sturdy = _perks.noTear || Helps;       // nobody tears their first few
             _sound.Play(Sfx.Print);
             PortionStage();
         }
@@ -371,12 +371,19 @@ namespace PizzaHustle
             StretchStage();
         }
 
+        // the ticket picks the tool: thin crust is rolled, hand tossed is stretched
         void StretchStage()
         {
+            _pinMode = _current.order.crust == Crust.Thin;
+            ShowStretch();
+        }
+
+        void ShowStretch()
+        {
             Step(Stage.Stretch);
-            _hud.Stage("Stretch the dough", _pinMode ? "Rolling pin: drag back and forth across the dough, turning your strokes. This makes thin crust."
-                : "Drag outward from inside the dough, all the way round. Tap to press it flat.");
-            var buttons = new List<(string, System.Action)> { ("New dough", PortionStage), (_pinMode ? "Use hands" : "Rolling pin", () => { _pinMode = !_pinMode; StretchStage(); }) };
+            _hud.Stage(_pinMode ? "Thin crust: roll it out" : "Hand tossed: stretch it", _pinMode ? "Drag the rolling pin back and forth across the dough, turning as you go."
+                : "Drag outward, all the way round. Tap to press it flat.");
+            var buttons = new List<(string, System.Action)> { ("New dough", PortionStage) };
             if (Restaurant.Skill(_save, "helper") > 0 && !(_shift?.ev?.noHelp ?? false)) buttons.Add(("Helper: stretch", Helper));
             buttons.Add(("Sauce it", SauceStage));
             _hud.Buttons(buttons.ToArray());
@@ -389,7 +396,7 @@ namespace PizzaHustle
             SauceStage();
         }
 
-        public void UsePin(bool on) { _pinMode = on; StretchStage(); }
+        public void UsePin(bool on) { _pinMode = on; ShowStretch(); }
 
         public void SauceStage()
         {
@@ -939,7 +946,7 @@ namespace PizzaHustle
         void Torn()
         {
             _sound.Rips++;
-            _hud.Hint("It tore! Go easier, or take a new ball.");
+            _hud.Hint("It tore from being stretched too wide. Patch on, or take a new ball.");
         }
 
         void Dirty(Vector2 p, float r)
@@ -994,7 +1001,7 @@ namespace PizzaHustle
             if (!stretching) return;
             float want = Menu.Radius(_current.order.size), now = _current.dough.Mean;
             _guide.localScale = new Vector3(want * Dough.Metre, 0.2f, want * Dough.Metre);
-            string word = now < want - 0.04f ? "keep going" : now > want + 0.04f ? "too big" : _current.dough.pizza.roundness < 0.93f ? "round it out" : "that's the size";
+            string word = _current.dough.Natural < want - 0.05f ? "that ball is too small, take new dough" : _current.dough.Thinning ? "STOP, it's about to tear" : now < want - 0.04f ? "keep going" : now > want + 0.04f ? "too big, stop" : _current.dough.pizza.roundness < 0.93f ? "round it out" : "that's the size";
             _hud.Size($"{now * 40f:0} cm of {want * 40f:0} cm  ·  {word}");
         }
     }

@@ -272,10 +272,17 @@ namespace PizzaHustle
             }
             Check("rolling makes thin crust", _app.Dough.pizza.crust == Crust.Thin, $"radius {_app.Dough.Mean:0.00}");
             _app.UsePin(false);
-            for (int i = 0; i < 40; i++) yield return Stroke(new Vector2(0.3f, 0f), new Vector2(1.0f, 0f), 6);
+            for (int i = 0; i < 10; i++) yield return Stroke(new Vector2(0.3f, 0f), new Vector2(1.0f, 0f), 6);
             yield return new WaitForSeconds(0.2f);
             yield return Shot("31_torn");
-            Check("yanking one side tears it", _app.Dough.pizza.tears > 0, $"tears {_app.Dough.pizza.tears}");
+            Check("yanking one side only makes it lopsided", _app.Dough.pizza.tears == 0, $"radius {_app.Dough.Mean:0.00} round {_app.Dough.pizza.roundness:0.00} tears {_app.Dough.pizza.tears}");
+            for (int i = 0; i < 260 && _app.Dough.pizza.tears == 0; i++)
+            {
+                var d = new Vector2(Mathf.Cos(i * 2.4f), Mathf.Sin(i * 2.4f));
+                float r = _app.Dough.Mean;
+                yield return Stroke(d * r * 0.55f, d * (r * 0.55f + 0.2f), 6);
+            }
+            Check("stretching far past the size does tear it", _app.Dough.pizza.tears > 0, $"radius {_app.Dough.Mean:0.00} tears {_app.Dough.pizza.tears}");
             _app.Door();
 
             // ownership, staff, decor and the big oven

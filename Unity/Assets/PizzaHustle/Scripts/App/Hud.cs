@@ -75,6 +75,7 @@ namespace PizzaHustle
             _hintBar = bar.gameObject;
             _hint = Label(bar.transform, _title, 22, Cream, TextAnchor.MiddleCenter);
             Stretch(_hint.rectTransform, 30, 4);
+            _hint.resizeTextForBestFit = true; _hint.resizeTextMinSize = 15; _hint.resizeTextMaxSize = 22;
 
             _banner = Banner("banner", new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(560, 66)).gameObject;
             foreach (int s in new[] { -1, 1 })
@@ -194,11 +195,11 @@ namespace PizzaHustle
             if (_queue == null)
             {
                 if (words == null) return;
-                var back = Banner("queue", new Vector2(0, 1), new Vector2(20, -264), new Vector2(322, 82));
+                var back = Banner("queue", new Vector2(1, 1), new Vector2(-18, -6), new Vector2(330, 60));
                 _queue = back.gameObject;
                 _queueText = Label(_queue.transform, _title, 17, Cream, TextAnchor.UpperCenter);
-                Stretch(_queueText.rectTransform, 8, 10);
-                var track = Place(Panel(_queue.transform, "track", Look.Hex(0x2a1a14)), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(280, 10));
+                Stretch(_queueText.rectTransform, 8, 6);
+                var track = Place(Panel(_queue.transform, "track", Look.Hex(0x2a1a14)), new Vector2(0.5f, 0), new Vector2(0, 7), new Vector2(280, 8));
                 track.raycastTarget = false;
                 var bar = Place(Panel(track.transform, "bar", Gold), new Vector2(0, 0.5f), Vector2.zero, new Vector2(280, 10));
                 bar.raycastTarget = false;
@@ -206,7 +207,6 @@ namespace PizzaHustle
             }
             _queue.SetActive(words != null);
             if (words == null) return;
-            ((RectTransform)_queue.transform).anchoredPosition = new Vector2(20, -_ticketBottom - 8);
             _queueText.text = words;
             _queueBar.parent.gameObject.SetActive(used >= 0f);
             if (used < 0f) return;
