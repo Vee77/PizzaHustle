@@ -11,6 +11,9 @@ namespace PizzaHustle
         public readonly Toppings toppings;
         public Stage step = Stage.Portion;          // where its preparation got to
         public float cooked, painted;
+        public Ticket ticket;
+        public bool served;
+        public int alert;                            // which oven warnings have sounded
 
         public Pie(Order order, Transform parent)
         {
@@ -22,7 +25,7 @@ namespace PizzaHustle
         }
 
         public Transform At => dough.body.transform;
-        public string Name => order.toppings.Count == 0 ? "CHEESE" : Food.Name(order.toppings[0]).ToUpperInvariant();
+        public string Name => order.title.ToUpperInvariant();
         public float Need => Menu.BakeSeconds(order.doneness);
 
         /// <summary>Brings the look of it up to the time it has had.</summary>

@@ -10,12 +10,20 @@ namespace PizzaHustle
         public int total;                                  // 0-100
         public Rating rating;
         public readonly List<string> feedback = new();      // what to fix, worst first
+        public readonly List<(string part, int percent)> rows = new();
+    }
+
+    /// <summary>What owned equipment forgives.</summary>
+    public struct Forgive
+    {
+        public float bake;          // extra seconds either side of the perfect point
+        public float slice;         // extra slack on slice sizes
     }
 
     /// <summary>Judges a finished pizza against its ticket. Small slips cost little.</summary>
     public static class Quality
     {
-        public static Score Judge(Order order, Pizza pizza, float seconds)
+        public static Score Judge(Order order, Pizza pizza, float seconds, Forgive forgive = default)
         {
             var parts = new List<(float weight, float value, string fix)>();
             float want = Menu.Radius(order.size), r = pizza.radius;
@@ -29,14 +37,17 @@ namespace PizzaHustle
             float accuracy = toppings.Item2;
             parts.Add(toppings);
             parts.Add(placing);
-            parts.Add(Bake(order, pizza));
+            parts.Add(Bake(order, pizza, forgive.bake));
 
-            parts.Add((8f, Slicing(order, pizza), "The slices were uneven or the wrong count."));
+            parts.Add((8f, Slicing(order, pizza, forgive.slice), "The slices were uneven or the wrong count."));
 
-            float box = !pizza.boxed ? 0f : 1f - (pizza.box != order.size ? 0.6f : 0f) - (order.sauceCup != pizza.sauceCup ? 0.4f : 0f) - (pizza.ticketOn ? 0f : 0.2f);
-            parts.Add((4f, box, !pizza.boxed ? "It never got boxed." : order.sauceCup && !pizza.sauceCup ? "You forgot the sauce cup." : "The packaging was wrong."));
+            float box = !pizza.boxed ? 0f : 1f - (pizza.plated != order.dineIn ? 0.8f : 0f) - (!order.dineIn && pizza.box != order.size ? 0.6f : 0f) - (order.sauceCup != pizza.sauceCup ? 0.4f : 0f) - (order.dineIn || pizza.ticketOn ? 0f : 0.2f);
+            parts.Add((4f, box, !pizza.boxed ? "It never got boxed." : pizza.plated != order.dineIn ? (order.dineIn ? "I'm eating here. Why the box?" : "I ordered takeout!")
+                : order.sauceCup && !pizza.sauceCup ? "You forgot the sauce cup." : "The packaging was wrong."));
             parts.Add((4f, Near(MathF.Max(0f, seconds - order.parSeconds), 0f, 0f, order.parSeconds), "That took a while."));
             parts.Add((0f, pizza.crust == order.crust ? 1f : 0f, "Wrong crust."));
+            bool sauceOk = order.sauce == Amount.None || pizza.sauceKind == order.sauceKind;
+            parts.Add((0f, sauceOk ? 1f : 0f, "Wrong sauce."));
 
             float sum = 0f, weight = 0f;
             foreach (var p in parts) { sum += p.weight * Math.Clamp(p.value, 0f, 1f); weight += p.weight; }
@@ -45,10 +56,18 @@ namespace PizzaHustle
             // a mistake the customer cannot overlook caps the score
             if (pizza.crust != order.crust) total = MathF.Min(total - 8f, 80f);
             if (pizza.bake < 8f || pizza.bake > 48f) total = MathF.Min(total, 40f);
+            if (!sauceOk) total = MathF.Min(total - 10f, 65f);
             if (accuracy < 0.75f) total = MathF.Min(total, 69f);
 
             var score = new Score { total = Math.Clamp((int)MathF.Round(total), 0, 100) };
             score.rating = score.total >= 95 ? Rating.Perfect : score.total >= 85 ? Rating.Excellent : score.total >= 70 ? Rating.Good : score.total >= 50 ? Rating.Acceptable : Rating.Poor;
+            string[] names = { "Dough", "Sauce", "Cheese", "Toppings", "Spread", "Bake", "Slices", "Box", "Time" };
+            for (int i = 0; i < names.Length; i++)
+                if (i != 4 && (i != 3 || order.toppings.Count > 0 || order.otherHalf != null || pizza.pieces.Count > 0))
+                {
+                    float v = i == 3 ? MathF.Min(parts[3].value, parts[4].value < 0.9f ? parts[4].value : 1f) : parts[i].value;
+                    score.rows.Add((names[i], (int)MathF.Round(Math.Clamp(v, 0f, 1f) * 100f)));
+                }
             // the zero-weight crust row still has to be able to speak up
             parts.Sort((a, b) => Lost(b).CompareTo(Lost(a)));
             foreach (var p in parts)
@@ -69,7 +88,7 @@ namespace PizzaHustle
             var rows = new List<(string, int, string)> { Row("Dough", dough), Row("Sauce", sauce), Row("Cheese", cheese) };
             if (order.toppings.Count > 0 || pizza.pieces.Count > 0)
                 rows.Add(Row("Toppings", (kinds.value < 0.92f || placing.value >= 0.92f) ? kinds : placing));
-            rows.Add(Row("Bake", Bake(order, pizza)));
+            rows.Add(Row("Bake", Bake(order, pizza, 0f)));
             return rows.ToArray();
 
             static (string, int, string) Row(string name, (float weight, float value, string fix) p)
@@ -88,31 +107,38 @@ namespace PizzaHustle
 
         static ((float weight, float value, string fix), (float weight, float value, string fix)) Toppings(Order order, Pizza pizza)
         {
-            float want = Menu.Radius(order.size), r = pizza.radius;
             // right toppings, in the right number, spread around
             float accuracy = 1f, spread = 1f;
-            string wrong = "Topping amounts were off.";
+            string wrong = "Topping amounts were off.", bunched = "The toppings were bunched on one side.";
+            int asked = 0;
+            foreach (Topping t in Enum.GetValues(typeof(Topping)))
+                if (order.Wants(t)) asked++;
             foreach (Topping t in Enum.GetValues(typeof(Topping)))
             {
                 var mine = pizza.pieces.FindAll(p => p.kind == t);
-                bool asked = order.toppings.Contains(t);
-                if (!asked)
+                if (!order.Wants(t))
                 {
                     if (mine.Count > 0) { accuracy -= 0.5f; wrong = $"I didn't order {Name(t)}."; }
                     continue;
                 }
-                int need = Math.Max(1, (int)MathF.Round(Menu.Pieces(t) * want * want));
-                if (mine.Count == 0) { accuracy -= 1f / order.toppings.Count; wrong = $"The {Name(t)} was missing."; continue; }
-                accuracy -= (1f - Near((float)mine.Count / need, 1f, 0.2f, 0.8f)) / order.toppings.Count;
-                spread = MathF.Min(spread, Balance(mine, r));
+                if (mine.Count == 0) { accuracy -= 1f / asked; wrong = $"The {Name(t)} was missing."; continue; }
+                accuracy -= (1f - Near((float)mine.Count / order.Need(t), 1f, 0.2f, 0.8f)) / asked;
+                if (order.otherHalf == null) spread = MathF.Min(spread, Balance(mine, pizza.radius));
+                else if (order.toppings.Contains(t) != order.otherHalf.Contains(t))
+                {
+                    bool left = order.toppings.Contains(t);
+                    int right = mine.FindAll(p => (p.x < 0f) == left).Count;
+                    spread = MathF.Min(spread, Math.Clamp(1.15f - 2f * (mine.Count - right) / mine.Count, 0f, 1f));
+                    if ((float)right / mine.Count < 0.8f) bunched = $"The {Name(t)} was on the wrong half.";
+                }
             }
-            return ((18f, accuracy, wrong), (8f, spread, "The toppings were bunched on one side."));
+            return ((18f, accuracy, wrong), (order.otherHalf == null ? 8f : 16f, spread, bunched));
         }
 
-        static (float, float, string) Bake(Order order, Pizza pizza)
+        static (float, float, string) Bake(Order order, Pizza pizza, float forgive)
         {
             float bake = pizza.bake - Menu.BakeSeconds(order.doneness);
-            return (18f, Near(bake, 0f, 3f, 14f), bake < 0f ? (pizza.bake < 8f ? "It's raw!" : "It needed longer in the oven.") : (pizza.bake > 48f ? "It's burnt." : "It was overcooked."));
+            return (18f, Near(bake, 0f, 3f + forgive, 14f + forgive), bake < 0f ? (pizza.bake < 8f ? "It's raw!" : "It needed longer in the oven.") : (pizza.bake > 48f ? "It's burnt." : "It was overcooked."));
         }
 
         static (float, float, string) Layer(Spread layer, Amount amount, float radius, float weight, string name)
@@ -142,8 +168,30 @@ namespace PizzaHustle
             return Math.Clamp(1.15f - miss / pieces.Count - (float)off / pieces.Count, 0f, 1f);
         }
 
+        /// <summary>How many slices the cuts have made so far.</summary>
+        public static int Slices(Pizza pizza)
+        {
+            var areas = new Dictionary<long, int>();
+            int samples = 0;
+            for (int j = 0; j < Spread.Size; j++)
+                for (int i = 0; i < Spread.Size; i++)
+                {
+                    float x = Spread.Coord(i), y = Spread.Coord(j);
+                    if (x * x + y * y > pizza.radius * pizza.radius) continue;
+                    long key = 0;
+                    foreach (var c in pizza.cuts) key = key * 2 + (c.nx * x + c.ny * y > c.offset ? 1 : 0);
+                    areas.TryGetValue(key, out int n);
+                    areas[key] = n + 1;
+                    samples++;
+                }
+            int made = 0;
+            foreach (int a in areas.Values)
+                if (a > samples * 0.015f) made++;
+            return made;
+        }
+
         /// <summary>Finds the pieces the cuts really made by sampling the disc, then compares their sizes.</summary>
-        static float Slicing(Order order, Pizza pizza)
+        static float Slicing(Order order, Pizza pizza, float slack)
         {
             var areas = new Dictionary<long, int>();
             int samples = 0;
@@ -166,7 +214,7 @@ namespace PizzaHustle
             float share = (float)samples / Math.Max(1, made), miss = 0f;
             foreach (int a in areas.Values)
                 if (a > samples * 0.015f) miss += MathF.Abs(a - share) / share;
-            return count * Near(made == 0 ? 1f : miss / made, 0f, 0.1f, 0.6f);
+            return count * Near(made == 0 ? 1f : miss / made, 0f, 0.1f + slack, 0.6f + slack);
         }
 
         /// <summary>1 within the tolerance of the target, falling to 0 at the far limit.</summary>
@@ -176,6 +224,6 @@ namespace PizzaHustle
             return d <= tolerance ? 1f : Math.Clamp(1f - (d - tolerance) / (limit - tolerance), 0f, 1f);
         }
 
-        static string Name(Topping t) => t == Topping.GreenPepper ? "green pepper" : t.ToString().ToLowerInvariant();
+        static string Name(Topping t) => Menu.Name(t).ToLowerInvariant();
     }
 }

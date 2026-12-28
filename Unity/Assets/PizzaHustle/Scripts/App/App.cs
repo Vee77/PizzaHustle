@@ -7,10 +7,10 @@ using UnityEngine.Rendering.Universal;
 
 namespace PizzaHustle
 {
-    public enum Stage { Door, Portion, Stretch, Sauce, Cheese, Toppings, Oven, Report }
+    public enum Stage { Door, Portion, Stretch, Sauce, Cheese, Toppings, Oven, Cut, Box, Report, Chore }
 
-    /// <summary>One pizza, from picking the dough to taking it out of the oven.</summary>
-    public class App : MonoBehaviour
+    /// <summary>The kitchen at work: each pizza from the dough to the customer's hands. Menus, finishing and chores are beside it.</summary>
+    public partial class App : MonoBehaviour
     {
         public Material lit, mapped, gloss, glow, photo, glass;
         public VolumeProfile profile;
@@ -25,13 +25,23 @@ namespace PizzaHustle
 
         Pie _current;               // being prepared, or waiting on the peel
         Pie _shown;                 // out of the oven, being checked
-        readonly Pie[] _slots = new Pie[2];
+        readonly Pie[] _slots = new Pie[4];
+        Shift _shift;
+        Perks _perks;
+        SaveData _save;
+        string _savePath;
+        Screens _screens;
+        public SaveData Save => _save;
+        public Shift Running => _shift;
+        public Perks Perks => _perks;
 
         public Order Order => (_current ?? _shown)?.order;
         public Dough Dough => (_current ?? _shown)?.dough;
         public Pie InOven(int slot) => _slots[slot];
 
         public const float Scoop = 0.8f;               // half of what a medium takes
+        float FullScoop => Scoop * _perks.scoop;
+        bool Helps => _save.orders < 4;                // training marks for the first few pizzas
         const float BrushRadius = 0.17f;
 
         Hud _hud;
@@ -40,7 +50,7 @@ namespace PizzaHustle
         Transform _ladle, _ladleSauce, _pin, _guide;
         Material _guideMaterial;
         readonly System.Random _rng = new();
-        int _index, _loaded = -1;          // _loaded: the slot the peel is held out to
+        int _loaded = -1;                  // the slot the peel is held out to
         bool _down, _onUI, _pinMode, _moving, _work;
         Topping _topping;
         Vector2 _from, _start, _laid, _screenWas;
@@ -50,28 +60,54 @@ namespace PizzaHustle
 
         public Oven Stove => _oven;
         public bool Busy => _moving;
-        public int OrderIndex { get => _index; set => _index = value; }
-
+        
         void Awake()
         {
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Look.Lit = lit; Look.Photo = photo; Look.Glass = glass; Look.Mapped = mapped; Look.Gloss = gloss; Look.Glow = glow;
+            _savePath = System.IO.Path.Combine(AutoFolder ?? Application.persistentDataPath, "career.json");
+            _save = SaveStore.Load(_savePath);
             Room();
             Kitchen = new Kitchen(transform);
-            _oven = new Oven(transform);
             Tools();
             _hud = new Hud();
             _hud.MakeLabels(Kitchen);
+            _screens = new Screens();
             Eye.gameObject.AddComponent<AudioListener>();
             var speaker = new GameObject("sound", typeof(AudioSource));
             _sound = speaker.AddComponent<Sound>();
+            ApplyPerks();
+            ApplyVolume();
             Door();
-            if (AutoTest.Folder != null)
+            StartHarness();
+        }
+
+        string AutoFolder
+        {
+            get
             {
-                AudioListener.volume = 0f;          // nobody has to hear a test run
-                gameObject.AddComponent<AutoTest>();
+                string folder = null;
+                TestFolder(ref folder);
+                return folder;
             }
+        }
+
+        // the self-test and the developer tools only exist in development builds
+        partial void TestFolder(ref string folder);
+        partial void StartHarness();
+
+        void ApplyVolume() => AudioListener.volume = _save.muted ? 0f : _save.volume;
+
+        public void Keep() => SaveStore.Save(_save, _savePath);
+
+        /// <summary>Equipment bought or lost: rebuild what can be seen.</summary>
+        void ApplyPerks()
+        {
+            _perks = Shop.PerksOf(_save);
+            _oven?.Destroy();
+            _oven = new Oven(transform, _perks.ovenSlots, _perks.brick);
+            Dress();
         }
 
         void Room()
@@ -187,28 +223,86 @@ namespace PizzaHustle
             Look_(new Vector3(0f, 1.262f, -0.476f), new Vector3(0f, 0f, 0.085f), 30f, from);
         }
 
-        public void Door()
+        void FrontView()
         {
-            Stage = Stage.Door;
             _work = false;
             Kitchen.splash.gameObject.SetActive(false);
             Look_(new Vector3(0f, 0.66f, -1.02f), new Vector3(0f, 0.17f, 0.30f), 45f, true);
+        }
+
+        void ClearKitchen()
+        {
+            StopAllCoroutines();
+            _moving = false;
+            Drop(ref _shown);
+            Drop(ref _current);
+            for (int i = 0; i < 4; i++) Drop(ref _slots[i]);
+            _loaded = -1;
+            _oven.Rest();
+            EndChore();
+            ClearFinishing();
+        }
+
+        void Bare()
+        {
             _hud.Ticket(null);
             _hud.Card(null);
+            _hud.Face(null);
             _hud.Size("");
-            _hud.Stage("PIZZA HUSTLE", "Your first shift. The dough is waiting.");
-            _hud.Buttons(("Clock in", NewOrder));
+            _hud.Stage("", "");
+            _hud.Strip();
+            _hud.Queue(null, 0f);
+            _hud.Buttons();
+        }
+
+        /// <summary>The front door: the main menu.</summary>
+        public void Door()
+        {
+            ClearKitchen();
+            _shift = null;
+            Stage = Stage.Door;
+            FrontView();
+            Bare();
+            MainMenu();
+        }
+
+        /// <summary>Starts a mission, or an open shift when there is none.</summary>
+        public void StartShift(Mission m)
+        {
+            ClearKitchen();
+            var ev = m == null ? Events.Roll(_rng, _save.rank) : null;
+            _perks = Shop.PerksOf(_save);
+            _shift = new Shift(_save, m, _rng, _perks, ev);
+            Stage = Stage.Door;
+            FrontView();
+            Bare();
+            Briefing(NewOrder);
         }
 
         public void NewOrder()
         {
-            Drop(ref _shown);
-            Drop(ref _current);
-            var order = Order.Make(_index++, _rng);
-            order.sauceCup = false;
-            _current = new Pie(order, transform);
+            _screens.Close();
+            if (_shift == null) { StartShift(null); _screens.Close(); }
+            if (_shown != null && _shown.served) Drop(ref _shown);
+            if (_current != null) { Resume(); return; }
+            var ticket = _shift.Next();
+            if (ticket == null)
+            {
+                if (Baking) ShowOven();
+                else if (_shown != null) FinishStage();
+                else ClockOut();
+                return;
+            }
+            ticket.started = true;
+            ticket.began = ticket.waited;
+            _current = new Pie(ticket.order, transform) { ticket = ticket };
+            _current.dough.stretch = _perks.stretch;
+            _current.dough.sturdy = _perks.noTear;
+            _sound.Play(Sfx.Print);
             PortionStage();
         }
+
+        bool Baking => _slots[0] != null || _slots[1] != null || _slots[2] != null || _slots[3] != null;
 
         static void Drop(ref Pie pie)
         {
@@ -216,11 +310,13 @@ namespace PizzaHustle
             pie = null;
         }
 
-        /// <summary>Picks up the pizza in hand where it was left.</summary>
+        /// <summary>Picks up where the cook left off: the pizza on the board, then the one in hand, then the next ticket.</summary>
         public void Resume()
         {
-            Drop(ref _shown);
             _hud.Card(null);
+            _hud.Face(null);
+            if (_shown != null && _shown.served) Drop(ref _shown);
+            if (_shown != null) { FinishStage(); return; }
             if (_current == null) { NewOrder(); return; }
             _current.dough.body.SetActive(_current.step != Stage.Portion);
             if (_current.step == Stage.Portion) PortionStage();
@@ -239,6 +335,12 @@ namespace PizzaHustle
             _current.step = stage;
             Counter();
             _hud.Card(null);
+            _hud.Face(null);
+            _hud.Strip();
+            Half(false);
+            if (_shown != null) _shown.dough.body.SetActive(false);
+            _current.dough.body.SetActive(true);
+            _current.At.position = new Vector3(0f, Kitchen.BoardTop, 0f);
             _hud.Ticket(_current.order.Ticket());
             _hud.Size("");
         }
@@ -268,7 +370,17 @@ namespace PizzaHustle
             Step(Stage.Stretch);
             _hud.Stage("Stretch the dough", _pinMode ? "Rolling pin: drag back and forth across the dough, turning your strokes. This makes thin crust."
                 : "Drag outward from inside the dough, all the way round. Tap to press it flat.");
-            _hud.Buttons(("New dough", PortionStage), (_pinMode ? "Use hands" : "Rolling pin", () => { _pinMode = !_pinMode; StretchStage(); }), ("Sauce it", SauceStage));
+            var buttons = new List<(string, System.Action)> { ("New dough", PortionStage), (_pinMode ? "Use hands" : "Rolling pin", () => { _pinMode = !_pinMode; StretchStage(); }) };
+            if (Restaurant.Skill(_save, "helper") > 0 && !(_shift?.ev?.noHelp ?? false)) buttons.Add(("Helper: stretch", Helper));
+            buttons.Add(("Sauce it", SauceStage));
+            _hud.Buttons(buttons.ToArray());
+        }
+
+        void Helper()
+        {
+            _current.dough.Fit(Menu.Radius(_current.order.size));
+            _sound.Thumps++;
+            SauceStage();
         }
 
         public void UsePin(bool on) { _pinMode = on; StretchStage(); }
@@ -278,11 +390,36 @@ namespace PizzaHustle
             Step(Stage.Sauce);
             _hud.Stage("Sauce", "Tap the sauce pan for a ladleful, then spread it in circles. Stay off the crust.");
             _hud.Buttons(("Scoop sauce", TakeScoop), ("Cheese it", CheeseStage));
+            SauceChoices();
+        }
+
+        // other sauces come with promotions
+        void SauceChoices()
+        {
+            var open = new List<(string, bool, System.Action)>();
+            foreach (SauceKind kind in System.Enum.GetValues(typeof(SauceKind)))
+            {
+                if (kind != SauceKind.Tomato && _current.order.sauceKind != kind && !Recipes.Unlocked(_save.rank).Exists(r => r.sauce == kind)) continue;
+                var k = kind;
+                open.Add((Menu.Name(k), _current.dough.pizza.sauceKind == k, () => ChooseSauce(k)));
+            }
+            _hud.Strip(open.Count > 1 ? open.ToArray() : new (string, bool, System.Action)[0]);
+        }
+
+        public void ChooseSauce(SauceKind kind)
+        {
+            var pizza = _current.dough.pizza;
+            if (pizza.sauceKind == kind) return;
+            pizza.sauceKind = kind;
+            System.Array.Clear(pizza.sauce.depth, 0, pizza.sauce.depth.Length);
+            _current.dough.Paint(-1.25f, -1.25f, 1.25f, 1.25f);
+            Scooped = 0f;
+            SauceChoices();
         }
 
         public void TakeScoop()
         {
-            Scooped = Scoop;
+            Scooped = FullScoop;
             _sound.Thumps++;
             _hud.Hint("Ladle full. Drag over the dough in circles.");
         }
@@ -291,7 +428,7 @@ namespace PizzaHustle
         {
             Step(Stage.Cheese);
             _hud.Stage("Cheese", "Hold and move over the dough to sprinkle mozzarella. Cover it evenly.");
-            _hud.Buttons(("Start sauce over", Restart), _current.order.toppings.Count > 0 ? ("Toppings", ToppingStage) : ("To the oven", OvenStage));
+            _hud.Buttons(("Start sauce over", Restart), ("Toppings", ToppingStage), ("To the oven", OvenStage));
         }
 
         void Restart()
@@ -310,14 +447,43 @@ namespace PizzaHustle
         {
             Step(Stage.Toppings);
             _topping = _current.order.toppings.Count > 0 ? _current.order.toppings[0] : Topping.Pepperoni;
-            _hud.Stage("Toppings", "Tap a pan to pick a topping, then tap the pizza, or drag to lay a trail.");
+            _hud.Stage("Toppings", "Pick a topping from the pans or the row below, then tap the pizza, or drag to lay a trail.");
             _hud.Buttons(("Take one off", () => _current.toppings.Undo()), ("Clear toppings", () => _current.toppings.Clear()), ("To the oven", OvenStage));
+            Half(_current.order.otherHalf != null);
+            ToppingChoices();
+        }
+
+        void ToppingChoices()
+        {
+            var open = new List<(string, bool, System.Action)>();
+            foreach (Topping t in System.Enum.GetValues(typeof(Topping)))
+            {
+                bool gone = t == Topping.GreenPepper && (_shift?.ev?.shortage ?? false);
+                if (gone || !(Recipes.ToppingUnlocked(t, _save.rank) || _current.order.Wants(t))) continue;
+                var kind = t;
+                open.Add((Menu.Name(kind), _topping == kind, () => Pick(kind)));
+            }
+            _hud.Strip(open.ToArray());
         }
 
         public void Pick(Topping t)
         {
+            if (t == Topping.GreenPepper && (_shift?.ev?.shortage ?? false)) { _hud.Hint("Out of green pepper tonight."); return; }
             _topping = t;
             _sound.Thumps++;
+            if (Stage == Stage.Toppings) ToppingChoices();
+        }
+
+        // the line a half-and-half is built to
+        Transform _half;
+        void Half(bool on)
+        {
+            if (_half == null)
+            {
+                if (!on) return;
+                _half = Shapes.Box(transform, Look.Emit(new Color(1f, 0.85f, 0.4f), 0.9f), new Vector3(0f, Kitchen.BoardTop + 0.022f, 0f), new Vector3(0.0025f, 0.001f, 0.44f), 0.0004f).transform;
+            }
+            _half.gameObject.SetActive(on);
         }
 
         public void Lay(Vector2 p)
@@ -340,14 +506,20 @@ namespace PizzaHustle
         public void ShowOven()
         {
             Flush();
-            Drop(ref _shown);
+            if (_shown != null && _shown.served) Drop(ref _shown);
+            if (_shown != null) _shown.dough.body.SetActive(false);
             bool from = Stage != Stage.Oven;
             Stage = Stage.Oven;
             _work = false;
             Kitchen.splash.gameObject.SetActive(false);
-            Look_(new Vector3(Oven.X, 0.77f, -0.66f), new Vector3(Oven.X, 0.228f, 0.66f), 32f, from);
+            // the double deck stands taller, so step back and look a little higher
+            if (_oven.Double) Look_(new Vector3(Oven.X, 0.90f, -0.76f), new Vector3(Oven.X, 0.318f, 0.66f), 33f, from);
+            else Look_(new Vector3(Oven.X, 0.77f, -0.66f), new Vector3(Oven.X, 0.228f, 0.66f), 32f, from);
             _hud.Card(null);
+            _hud.Face(null);
+            _hud.Strip();
             _hud.Size("");
+            Half(false);
             foreach (var pie in _slots) pie?.Repaint();
 
             // load the peel if there is somewhere for this pizza to go
@@ -357,17 +529,24 @@ namespace PizzaHustle
             {
                 bool waiting = _current.step == Stage.Oven;
                 _current.dough.body.SetActive(false);
-                if (waiting && (_slots[0] == null || _slots[1] == null))
+                if (waiting && Free() >= 0)
                 {
-                    _loaded = _slots[0] == null ? 0 : 1;
+                    _loaded = Free();
                     _oven.Hold(_loaded, Oven.Floor + 0.014f);
                     _current.dough.body.SetActive(true);
                     Carry();
                 }
             }
-            var shown = _loaded >= 0 ? _current : _slots[0] ?? _slots[1] ?? _current;
+            var shown = _loaded >= 0 ? _current : _slots[0] ?? _slots[1] ?? _slots[2] ?? _slots[3] ?? _current;
             _hud.Ticket(shown?.order.Ticket());
             OvenButtons();
+        }
+
+        int Free()
+        {
+            for (int i = 0; i < _oven.slots; i++)
+                if (_slots[i] == null) return i;
+            return -1;
         }
 
         // the pizza rides on the peel
@@ -384,7 +563,11 @@ namespace PizzaHustle
             bool full = _current != null && _current.step == Stage.Oven;
             _hud.Stage("Bake your pizza", full ? "The oven is full. Tap a pizza to take it out." : "Tap a pizza to remove it when ready.");
             if (full) _hud.Buttons();
-            else _hud.Buttons((_current != null ? "Back to prep" : "Next order", Resume));
+            else if (_shown != null) _hud.Buttons(("Back to the board", Resume));
+            else if (_current != null) _hud.Buttons(("Back to prep", Resume));
+            else if (_shift?.Next() != null) _hud.Buttons(("Next order", NewOrder));
+            else if (Baking) _hud.Buttons();
+            else _hud.Buttons(("Clock out", ClockOut));
         }
 
         public void SlideIn()
@@ -398,7 +581,7 @@ namespace PizzaHustle
             _hud.Buttons();
             _sound.Thumps++;
             var pie = _current;
-            var slot = Oven.Slot(_loaded);
+            var slot = _oven.Slot(_loaded);
             yield return Travel(slot.z, true);
             pie.At.position = slot;
             _slots[_loaded] = pie;
@@ -416,7 +599,7 @@ namespace PizzaHustle
             while (Mathf.Abs(peel.position.z - z) > 0.001f)
             {
                 var p = peel.position;
-                p.z = Mathf.MoveTowards(p.z, z, Time.deltaTime * 1.2f);
+                p.z = Mathf.MoveTowards(p.z, z, Time.deltaTime * 1.2f * _perks.peelSpeed);
                 peel.position = p;
                 if (carrying) Carry();
                 yield return null;
@@ -425,7 +608,9 @@ namespace PizzaHustle
 
         public void PullOut(int slot)
         {
-            if (!_moving && _slots[slot] != null) StartCoroutine(Take(slot));
+            if (_moving || _slots[slot] == null) return;
+            if (_shown != null && !_shown.served) { _hud.Hint("Finish the pizza on the board first."); _sound.Play(Sfx.Bad); return; }
+            StartCoroutine(Take(slot));
         }
 
         System.Collections.IEnumerator Take(int slot)
@@ -433,16 +618,17 @@ namespace PizzaHustle
             _moving = true;
             _hud.Buttons();
             var pie = _slots[slot];
+            Drop(ref _shown);
             if (_current != null) _current.dough.body.SetActive(false);       // set the waiting one aside
             _loaded = -1;
             _oven.Hold(slot, Oven.Floor - 0.001f);
             _sound.Thumps++;
-            yield return Travel(Oven.Slot(slot).z, false);
+            yield return Travel(_oven.Slot(slot).z, false);
             _slots[slot] = null;
             _oven.peel.position += Vector3.up * 0.012f;
             while (_oven.peel.position.z > Oven.PeelOut)
             {
-                _oven.peel.position += Vector3.back * Time.deltaTime * 1.2f;
+                _oven.peel.position += Vector3.back * Time.deltaTime * 1.2f * _perks.peelSpeed;
                 pie.At.position = _oven.peel.position;
                 yield return null;
             }
@@ -452,75 +638,97 @@ namespace PizzaHustle
             pie.At.position = new Vector3(0f, Kitchen.BoardTop, 0f);
             _shown = pie;
             _moving = false;
-            Report();
+            CutStage();
         }
+
+        float _fault;
 
         void Bake(float dt)
         {
             float sizzle = 0f;
-            foreach (var pie in _slots)
+            for (int i = 0; i < 4; i++)
             {
+                var pie = _slots[i];
                 if (pie == null) continue;
-                pie.cooked += dt * _oven.Rate;
+                float before = pie.cooked;
+                // the conveyor stops when it is done
+                float next = before + dt * _oven.Rate * _perks.ovenSpeed;
+                pie.cooked = _perks.conveyor ? Mathf.Max(before, Mathf.Min(next, pie.Need)) : next;
                 sizzle = Mathf.Max(sizzle, Mathf.Clamp01(pie.cooked / 10f));
+                Alert(pie);
                 // only worth repainting while somebody is looking
                 if (Stage == Stage.Oven && pie.cooked - pie.painted > 0.8f) pie.Repaint();
             }
             _sound.Sizzle = sizzle * (Stage == Stage.Oven ? 0.6f : 0.18f);
+            if (_shift?.ev == null || !_shift.ev.ovenFault || !Baking) return;
+            _fault += dt;
+            if (_fault < 11f) return;
+            _fault = 0f;
+            _oven.Turn(_oven.Heat + 1 + _rng.Next(2));
+            _sound.Play(Sfx.Warn);
+            _hud.Hint($"The thermostat jumped! Heat is now {Oven.HeatName(_oven.Heat)}. Tap the top knob.");
         }
 
-        static (string word, Hud.Tone tone, float share) State(Pie pie)
+        (float low, float high) Window(Pie pie) => (pie.Need - 3f - _perks.bakeForgive, pie.Need + 3f + _perks.bakeForgive);
+
+        /// <summary>One chime when it is ready, a warning before it passes, another when it burns.</summary>
+        void Alert(Pie pie)
         {
-            float t = pie.cooked, need = pie.Need;
-            if (t < need - 3f) return ("BAKING", Hud.Tone.Baking, t / (need - 3f));
-            if (t <= need + 3.5f) return ("READY", Hud.Tone.Ready, 1f);
-            return (t > 48f ? "BURNT" : "OVERDONE", Hud.Tone.Spoiled, 1f);
+            var (low, high) = Window(pie);
+            if (pie.alert == 0 && pie.cooked >= low) { pie.alert = 1; _sound.Play(Sfx.Ding); _hud.Hint($"PULL NOW: the {pie.Name.ToLowerInvariant()} is perfect!"); }
+            else if (pie.alert == 1 && !_perks.conveyor && pie.cooked >= high - 1f) { pie.alert = 2; _sound.Play(Sfx.Warn); _hud.Hint($"The {pie.Name.ToLowerInvariant()} is about to overcook!"); }
+            else if (pie.alert == 2 && pie.cooked >= 45f) { pie.alert = 3; _sound.Play(Sfx.Warn); _hud.Hint($"Burning! Get the {pie.Name.ToLowerInvariant()} out!"); }
         }
 
-        /// <summary>The tags under the pizzas, and the oven's reminder while the cook is at the counter.</summary>
+        (string word, Hud.Tone tone) State(Pie pie)
+        {
+            float t = pie.cooked;
+            var (low, high) = Window(pie);
+            if (t < 8f) return ("RAW", Hud.Tone.Baking);
+            if (t < low) return ("BAKING", Hud.Tone.Baking);
+            if (t <= high) return ("PULL NOW!", Hud.Tone.Ready);
+            return (t > 48f ? "BURNT" : "OVERDONE", Hud.Tone.Spoiled);
+        }
+
+        /// <summary>The meters under the pizzas, and the oven's reminder while the cook is elsewhere.</summary>
         void OvenSigns()
         {
-            for (int i = 0; i < 2; i++)
+            Pie first = null;
+            for (int i = 0; i < 4; i++)
             {
                 var pie = _slots[i];
-                if (pie == null || Stage != Stage.Oven) { _hud.Pill(i, false, default, "", Hud.Tone.Baking, 0f); continue; }
-                var (word, tone, share) = State(pie);
-                var at = Eye.WorldToScreenPoint(new Vector3(Oven.Slot(i).x, Oven.Floor - 0.025f, Oven.Front - 0.06f));
-                _hud.Pill(i, true, at, $"{pie.Name} \u2022 {word}", tone, share);
-            }
-            Pie first = null;
-            foreach (var pie in _slots)
                 if (pie != null && (first == null || pie.cooked / pie.Need > first.cooked / first.Need)) first = pie;
-            bool counter = _work && Stage != Stage.Report && Stage != Stage.Door;
+                if (pie == null || Stage != Stage.Oven) { _hud.Pill(i, false, default, "", Hud.Tone.Baking, 0f, 0f, 0f); continue; }
+                var (word, tone) = State(pie);
+                var (low, high) = Window(pie);
+                var at = Eye.WorldToScreenPoint(_oven.Slot(i) + new Vector3(0f, -0.042f, -0.30f));
+                _hud.Pill(i, true, at, $"{pie.Name} • {word}", tone, pie.cooked, low, high);
+            }
+            bool counter = _work && Stage != Stage.Report && Stage != Stage.Door && Stage != Stage.Chore;
             if (first == null || !counter) _hud.Chip(null, Hud.Tone.Baking, null);
             else
             {
-                var (word, tone, _) = State(first);
-                _hud.Chip($"OVEN \u25B8 {first.Name} {word}", tone, ShowOven);
+                var (word, tone) = State(first);
+                _hud.Chip($"OVEN ▸ {first.Name} {word}", tone, ShowOven);
             }
         }
 
-        public void Report()
+        /// <summary>The line of customers: their clocks run while the kitchen does.</summary>
+        void Customers_(float dt)
         {
-            var pie = _shown;
-            Stage = Stage.Report;
-            Counter();
-            pie.dough.body.SetActive(true);
-            var rows = Quality.Prep(pie.order, pie.dough.pizza);
-            var text = new System.Text.StringBuilder($"ORDER #{pie.order.number}  KITCHEN CHECK\n-----------------------------\n");
-            int total = 0;
-            foreach (var (part, percent, fix) in rows)
+            if (_shift == null || Stage == Stage.Door) { _hud.Queue(null, 0f); return; }
+            var left = _shift.Tick(dt);
+            if (left != null)
             {
-                text.Append($"\n{part.ToUpperInvariant(),-9}{percent,4}%\n{fix}\n");
-                total += percent;
+                _sound.Play(Sfx.Bad);
+                _hud.Hint($"{left.order.customer} got tired of waiting and left.");
+                if (Stage == Stage.Oven && _loaded < 0) OvenButtons();
             }
-            text.Append($"\n-----------------------------\nSCORE {total / rows.Length}%");
-            _hud.Ticket(pie.order.Ticket());
-            _hud.Card(text.ToString());
-            _hud.Size("");
-            _hud.Stage("", "Slicing and boxing come next.");
-            if (_current != null) _current.dough.body.SetActive(false);
-            _hud.Buttons((_current != null ? "Back to prep" : "Next order", Resume));
+            var pie = Stage == Stage.Report ? null : Stage == Stage.Cut || Stage == Stage.Box ? _shown : _current;
+            int waiting = _shift.tickets.FindAll(t => !t.gone && !t.started).Count;
+            int done = _shift.served + _shift.refused + _shift.walked;
+            string words = $"Order {Mathf.Min(done + 1, _shift.tickets.Count)} of {_shift.tickets.Count}  ·  {waiting} waiting";
+            _hud.Queue(words, pie?.ticket == null || pie.ticket.patience <= 0f ? -1f : pie.ticket.Share);
         }
 
         // ---- the finger ----
@@ -545,7 +753,14 @@ namespace PizzaHustle
 
             _hud.Fade(dt);
             _sound.Wet = _sound.Rustle = _sound.Sizzle = 0f;
+            _hud.Visible(!_screens.Open);
+            _sound.Room = Stage == Stage.Door ? 0.25f : 0.55f;
+            Steam(dt);
+            if (_screens.Open) { _down = down; return; }          // menus pause the kitchen
+            _hud.Pause(Stage != Stage.Door, PauseMenu);
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && Stage != Stage.Door) { PauseMenu(); return; }
             Bake(dt);
+            Customers_(dt);
             var ray = Eye.ScreenPointToRay(screen);
             float t = (Kitchen.BoardTop + 0.008f - ray.origin.y) / ray.direction.y;
             var hit = ray.GetPoint(Mathf.Max(0f, t));
@@ -565,6 +780,8 @@ namespace PizzaHustle
                 _moved += step;
                 _held += dt;
                 if (Stage == Stage.Oven) Push((screen.y - _screenWas.y) / Screen.height);
+                else if (Stage == Stage.Chore) ChoreDrag(_from, units);
+                else if (Stage == Stage.Cut) CutDrag(_start, units);
                 else if (_current != null) Dragged(_from, units, step, dt);
                 _from = units;
                 _screenWas = screen;
@@ -575,16 +792,19 @@ namespace PizzaHustle
                 _sound.Thumps++;
                 if (_current.dough.Press()) Torn();
             }
+            if (!down && _down && !_onUI && Stage == Stage.Cut) CutRelease(_start, _from);
             _down = down;
+            FinishingFrame(down && !_onUI, hit);
+            ChoreFrame(dt, down && !_onUI, hit);
 
             _current?.shreds.Tick(dt);
             _repaint -= dt;
             if (_repaint <= 0f) Flush();
             Follow(down && !_onUI, hit);
-            // the first three orders point at the right tray
-            int chosen = Stage == Stage.Portion && _current != null && _index <= 3 ? (int)_current.order.size : -1;
+            // the first few orders point at the right tray
+            int chosen = Stage == Stage.Portion && _current != null && Helps ? (int)_current.order.size : -1;
             Kitchen.Choose(chosen);
-            _hud.Labels(Eye, _work, chosen);
+            _hud.Labels(Eye, _work && Stage != Stage.Cut && Stage != Stage.Box && (Stage != Stage.Chore || ChoreShowsLabels), chosen);
             OvenSigns();
             Readout();
         }
@@ -594,7 +814,7 @@ namespace PizzaHustle
         {
             if (_moving || _loaded < 0) return;
             var p = _oven.peel.position;
-            p.z = Mathf.Clamp(p.z + share * 1.5f, Oven.PeelOut, Oven.Slot(_loaded).z - 0.15f);
+            p.z = Mathf.Clamp(p.z + share * 1.5f, Oven.PeelOut, _oven.Slot(_loaded).z - 0.15f);
             _oven.peel.position = p;
             Carry();
         }
@@ -613,10 +833,11 @@ namespace PizzaHustle
             {
                 if (_moving) return;
                 if (Near(ray, _oven.knob, 0.06f)) { _oven.Turn(_oven.Heat + 1); _sound.Thumps++; _hud.Hint($"Heat: {Oven.HeatName(_oven.Heat)}"); return; }
-                for (int i = 0; i < 2; i++)
-                    if (_slots[i] != null && Near(ray, Oven.Slot(i) + Vector3.up * 0.02f, 0.17f)) { PullOut(i); return; }
+                for (int i = 0; i < 4; i++)
+                    if (_slots[i] != null && Near(ray, _oven.Slot(i) + Vector3.up * 0.02f, _oven.Double ? 0.10f : 0.17f)) { PullOut(i); return; }
                 return;
             }
+            if (Stage == Stage.Chore) { ChorePress(ray); return; }
             if (_current == null) return;
             if (Stage == Stage.Portion)
                 for (int i = 0; i < 3; i++)
@@ -629,8 +850,9 @@ namespace PizzaHustle
                 Lay(_start);
             }
 
-            static bool Near(Ray r, Vector3 p, float radius) => Vector3.Cross(r.direction, p - r.origin).magnitude < radius;
         }
+
+        static bool Near(Ray r, Vector3 p, float radius) => Vector3.Cross(r.direction, p - r.origin).magnitude < radius;
 
         void Dragged(Vector2 from, Vector2 to, float step, float dt)
         {
@@ -658,7 +880,7 @@ namespace PizzaHustle
             else if (Stage == Stage.Toppings && _moved > 0.08f && (to - _laid).magnitude > 0.19f) Lay(to);
             else if (Stage == Stage.Cheese && _current.dough.Holds(to))
             {
-                _spill += dt * 330f;
+                _spill += dt * 330f * _perks.cheeseRate;
                 while (_spill >= 1f)
                 {
                     _spill--;
@@ -714,7 +936,7 @@ namespace PizzaHustle
                 var want = working && _current.dough.Holds(new Vector2(hit.x, hit.z) / Dough.Metre) ? hit + Vector3.up * 0.016f : rest;
                 _ladle.position = Vector3.Lerp(_ladle.position, want, 1f - Mathf.Exp(-Time.deltaTime * 25f));
                 _ladleSauce.gameObject.SetActive(Scooped > 0.01f);
-                _ladleSauce.localPosition = Vector3.down * (1f - Mathf.Clamp01(Scooped / Scoop)) * 0.008f;
+                _ladleSauce.localPosition = Vector3.down * (1f - Mathf.Clamp01(Scooped / FullScoop)) * 0.008f;
             }
             _pin.gameObject.SetActive(rolling && working);
             if (rolling && working)
@@ -729,13 +951,14 @@ namespace PizzaHustle
         {
             if (Stage == Stage.Toppings)
             {
-                int need = Mathf.RoundToInt(Menu.Pieces(_topping) * Menu.Radius(_current.order.size) * Menu.Radius(_current.order.size));
-                bool asked = _current.order.toppings.Contains(_topping);
-                _hud.Size($"{Food.Name(_topping)}: {_current.toppings.Count(_topping)} on" + (_index <= 3 && asked ? $"  ·  about {need}" : ""));
+                bool asked = _current.order.Wants(_topping);
+                string side = _current.order.otherHalf == null || !asked ? ""
+                    : _current.order.toppings.Contains(_topping) && _current.order.otherHalf.Contains(_topping) ? " (both halves)" : _current.order.toppings.Contains(_topping) ? " (left half)" : " (right half)";
+                _hud.Size($"{Menu.Name(_topping)}: {_current.toppings.Count(_topping)} on{side}" + (Helps && asked ? $"  ·  about {_current.order.Need(_topping)}" : ""));
             }
             bool stretching = Stage == Stage.Stretch;
-            // the ring is help for the first three orders only
-            _guide.gameObject.SetActive(stretching && _index <= 3);
+            // the ring is help for the first few orders only
+            _guide.gameObject.SetActive(stretching && Helps);
             if (!stretching) return;
             float want = Menu.Radius(_current.order.size), now = _current.dough.Mean;
             _guide.localScale = new Vector3(want * Dough.Metre, 0.2f, want * Dough.Metre);

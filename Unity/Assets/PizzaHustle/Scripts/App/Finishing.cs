@@ -1,0 +1,341 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PizzaHustle
+{
+    /// <summary>After the oven: cutting, boxing, handing it over and what the customer says.</summary>
+    public partial class App
+    {
+        Transform _cutter, _aim, _box, _lid, _cup, _label;
+        readonly List<GameObject> _grooves = new();
+        Material _groove, _cardboard, _inkRed;
+        bool _closing;
+        Vector2 _cutFrom, _cutTo;
+        bool _cutting;
+
+        Pizza Out => _shown.dough.pizza;
+
+        void FinishStage()
+        {
+            if (_shown == null) return;
+            if (_shown.dough.pizza.boxed) BoxStage(); else CutStage();
+        }
+
+        void Finish(Stage stage)
+        {
+            Stage = stage;
+            Counter();
+            Half(false);
+            _hud.Card(null);
+            _hud.Face(null);
+            _hud.Strip();
+            _hud.Size("");
+            _hud.Ticket(_shown.order.Ticket());
+            if (_current != null) _current.dough.body.SetActive(false);
+            _shown.dough.body.SetActive(true);
+            _shown.At.position = new Vector3(0f, Kitchen.BoardTop, 0f);
+        }
+
+        public void CutStage()
+        {
+            Finish(Stage.Cut);
+            var o = _shown.order;
+            _hud.Stage("Slice it", o.cut == CutStyle.Squares ? "Drag straight across: two cuts each way makes nine squares." : "Drag straight across the pizza, through the middle.");
+            _hud.Buttons(("Undo cut", UndoCut), ("Box it", BoxStage));
+            SliceWords();
+        }
+
+        void SliceWords()
+        {
+            int made = Out.cuts.Count == 0 ? 1 : Quality.Slices(Out);
+            _hud.Size($"{(made == 1 ? "Uncut" : made + " pieces")}  ·  ticket wants {_shown.order.slices}");
+        }
+
+        void CutDrag(Vector2 from, Vector2 to)
+        {
+            _cutting = true;
+            _cutFrom = from; _cutTo = to;
+        }
+
+        void CutRelease(Vector2 from, Vector2 to)
+        {
+            _cutting = false;
+            AddCut(from, to);
+        }
+
+        /// <summary>A straight cut along the stroke, if it went far enough across the pizza.</summary>
+        public void AddCut(Vector2 from, Vector2 to)
+        {
+            if (Stage != Stage.Cut || _shown == null || Out.cuts.Count >= 10) return;
+            var dir = to - from;
+            float r = Out.radius;
+            if (dir.magnitude < r * 0.9f) { if (dir.magnitude > 0.1f) _hud.Hint("Longer stroke: cut all the way across."); return; }
+            dir.Normalize();
+            var n = new Vector2(-dir.y, dir.x);
+            float offset = Vector2.Dot(n, from);
+            if (Mathf.Abs(offset) > r * 0.8f) return;
+            if (Mathf.Abs(offset) < (_perks.snapCuts ? 0.14f : 0.035f) * r) offset = 0f;
+            Out.cuts.Add(new Cut { nx = n.x, ny = n.y, offset = offset });
+            Score(n, dir, offset);
+            _sound.Play(Sfx.Cut);
+            SliceWords();
+        }
+
+        // the groove the wheel leaves, following the hills of the cheese
+        void Score(Vector2 n, Vector2 dir, float offset)
+        {
+            if (!_groove) _groove = Look.Plain(0x4a1c06, 0.5f);
+            var root = new GameObject("cut");
+            root.transform.SetParent(_shown.At, false);
+            var mid = n * offset;
+            float half = Mathf.Sqrt(Mathf.Max(0f, Out.radius * Out.radius * 1.04f - offset * offset));
+            const int parts = 34;
+            for (int i = 0; i < parts; i++)
+            {
+                var p = mid + dir * Mathf.Lerp(-half, half, (i + 0.5f) / parts);
+                if (!_shown.dough.Holds(p)) continue;
+                var piece = Shapes.Box(root.transform, _groove, new Vector3(p.x * Dough.Metre, _shown.dough.HeightAt(p) + 0.0065f, p.y * Dough.Metre),
+                    new Vector3(half * 2f * Dough.Metre / parts * 1.15f, 0.0014f, 0.0028f), 0.0005f);
+                piece.transform.localRotation = Quaternion.Euler(0, -Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg, 0);
+            }
+            _grooves.Add(root);
+        }
+
+        public void UndoCut()
+        {
+            if (Stage != Stage.Cut || Out.cuts.Count == 0) return;
+            Out.cuts.RemoveAt(Out.cuts.Count - 1);
+            Destroy(_grooves[_grooves.Count - 1]);
+            _grooves.RemoveAt(_grooves.Count - 1);
+            SliceWords();
+        }
+
+        // ---- the box ----
+
+        public void BoxStage()
+        {
+            Finish(Stage.Box);
+            _cutting = false;
+            BoxButtons();
+        }
+
+        void BoxButtons()
+        {
+            var pizza = Out;
+            if (!pizza.boxed)
+            {
+                _hud.Stage(_shown.order.dineIn ? "Plate it up" : "Box it up", "Takeout goes in a box that fits. Dine-in goes on a tray.");
+                _hud.Buttons(("Back to slicing", CutStage), ("Serving tray", () => Package(PizzaSize.Large, true)), ("Large box", () => Package(PizzaSize.Large, false)),
+                    ("Medium box", () => Package(PizzaSize.Medium, false)), ("Small box", () => Package(PizzaSize.Small, false)));
+                return;
+            }
+            _hud.Stage("Finish the order", pizza.plated ? "Add anything extra, then take it out to the table." : "Sauce cup if asked, stick the ticket on, hand it over.");
+            var list = new List<(string, System.Action)> { ("Change packaging", Unpack), (pizza.sauceCup ? "Remove sauce cup" : "Add sauce cup", AddCup) };
+            if (!pizza.plated) list.Add((pizza.ticketOn ? "Ticket is on" : "Stick ticket on", StickTicket));
+            list.Add((pizza.plated ? "Serve it" : "Hand it over", HandOver));
+            _hud.Buttons(list.ToArray());
+        }
+
+        void Materials()
+        {
+            if (_cardboard) return;
+            _cardboard = Look.Painted(256, (u, v) => Color.Lerp(Look.Hex(0xb98e58), Look.Hex(0xc9a06c), Look.Fbm(u * 10f, v * 10f)), (u, v) => Look.Noise(u * 80f, v * 80f), 0.15f, 0.08f);
+            _inkRed = Look.Plain(0x9a1c14, 0.3f);
+        }
+
+        /// <summary>Puts the pizza in a box of the given size, or on a tray.</summary>
+        public void Package(PizzaSize size, bool tray)
+        {
+            if (Stage != Stage.Box || _shown == null) return;
+            Materials();
+            Unpacked();
+            var pizza = Out;
+            pizza.boxed = true; pizza.box = size; pizza.plated = tray;
+            float half = Menu.Radius(size) * Dough.Metre + 0.012f;
+            _box = new GameObject("box").transform;
+            _box.SetParent(transform, false);
+            _box.localPosition = new Vector3(0f, Kitchen.BoardTop, 0f);
+            if (tray)
+            {
+                var steel = Look.Plain(0xc4c7cc, 0.7f, 0.9f);
+                float r = pizza.radius * Dough.Metre + 0.025f;
+                Shapes.Spawn("tray", Shapes.Lathe(new[] { new Vector2(r, 0f), new Vector2(r + 0.012f, 0.008f), new Vector2(r + 0.006f, 0.009f), new Vector2(r - 0.004f, 0.002f), new Vector2(0.0001f, 0.002f) }, 64), steel, _box, Vector3.zero);
+            }
+            else
+            {
+                Shapes.Box(_box, _cardboard, new Vector3(0, 0.0005f, 0), new Vector3(half * 2f, 0.002f, half * 2f), 0.0008f);
+                foreach (int s in new[] { -1, 1 })
+                {
+                    Shapes.Box(_box, _cardboard, new Vector3(s * half, 0.012f, 0), new Vector3(0.004f, 0.024f, half * 2f), 0.0012f);
+                    Shapes.Box(_box, _cardboard, new Vector3(0, 0.012f, s * half), new Vector3(half * 2f, 0.024f, 0.004f), 0.0012f);
+                }
+                _lid = new GameObject("lid").transform;
+                _lid.SetParent(_box, false);
+                _lid.localPosition = new Vector3(0f, 0.026f, half);
+                Shapes.Box(_lid, _cardboard, new Vector3(0, 0, -half), new Vector3(half * 2f, 0.003f, half * 2f), 0.001f);
+                string name = _save.ownsShop && _save.decor.Contains("boxes") ? _save.shopName.ToUpperInvariant() : "HOT PIZZA";
+                var print = new GameObject("print").transform;
+                print.SetParent(_lid, false);
+                print.localPosition = new Vector3(0, -0.0022f, -half);      // the underside shows while the lid stands open
+                print.localRotation = Quaternion.Euler(-90, 0, 0);
+                Props.Print(print, name, Vector3.zero, half * 0.028f, new Color(0.6f, 0.1f, 0.07f));
+                _lid.localRotation = Quaternion.Euler(108f, 0, 0);          // standing open behind
+            }
+            _sound.Play(Sfx.Cardboard);
+            BoxButtons();
+        }
+
+        void Unpack()
+        {
+            var pizza = Out;
+            pizza.boxed = pizza.plated = pizza.ticketOn = pizza.sauceCup = false;
+            Unpacked();
+            BoxButtons();
+        }
+
+        void Unpacked()
+        {
+            if (_box) Destroy(_box.gameObject);
+            if (_cup) Destroy(_cup.gameObject);
+            if (_label) Destroy(_label.gameObject);
+            _box = _lid = _cup = _label = null;
+        }
+
+        public void AddCup()
+        {
+            if (Stage != Stage.Box || !Out.boxed) return;
+            Out.sauceCup = !Out.sauceCup;
+            if (_cup) Destroy(_cup.gameObject);
+            if (Out.sauceCup)
+            {
+                _cup = new GameObject("cup").transform;
+                _cup.SetParent(transform, false);
+                _cup.localPosition = new Vector3(0.25f, Kitchen.BoardTop, -0.11f);
+                Shapes.Spawn("cup", Shapes.Lathe(new[] { new Vector2(0.018f, 0f), new Vector2(0.027f, 0.03f), new Vector2(0.025f, 0.031f), new Vector2(0.0001f, 0.02f) }, 28), Look.Plain(0xf2efe6, 0.6f), _cup, Vector3.zero);
+                Shapes.Spawn("sauce", Shapes.Lathe(new[] { new Vector2(0.023f, 0.022f), new Vector2(0.0001f, 0.026f) }, 28), Look.Plain(0xa31d0f, 0.8f), _cup, Vector3.zero);
+                _sound.Thumps++;
+            }
+            BoxButtons();
+        }
+
+        public void StickTicket()
+        {
+            if (Stage != Stage.Box || !Out.boxed || Out.plated || Out.ticketOn) return;
+            Out.ticketOn = true;
+            float half = Menu.Radius(Out.box) * Dough.Metre + 0.012f;
+            _label = new GameObject("ticket slip").transform;
+            _label.SetParent(transform, false);
+            _label.localPosition = new Vector3(0f, Kitchen.BoardTop + 0.026f, -half - 0.004f);
+            Shapes.Box(_label, Look.Plain(0xf4e7c8, 0.2f), Vector3.zero, new Vector3(0.07f, 0.004f, 0.03f), 0.001f);
+            var words = new GameObject("words").transform;
+            words.SetParent(_label, false);
+            words.localPosition = new Vector3(0, 0.0026f, 0);
+            words.localRotation = Quaternion.Euler(90, 0, 0);
+            Props.Print(words, "#" + _shown.order.number, Vector3.zero, 0.0022f, Color.black);
+            _sound.Play(Sfx.Print);
+            BoxButtons();
+        }
+
+        public void HandOver()
+        {
+            if (Stage == Stage.Box && Out.boxed && !_closing) StartCoroutine(Hand());
+        }
+
+        IEnumerator Hand()
+        {
+            _closing = true;
+            _moving = true;
+            _hud.Buttons();
+            if (_lid)
+            {
+                _sound.Play(Sfx.Cardboard);
+                for (float t = 0; t < 1f; t += Time.deltaTime * 2.5f)
+                {
+                    _lid.localRotation = Quaternion.Euler(Mathf.Lerp(108f, 0f, t * t), 0, 0);
+                    yield return null;
+                }
+                _lid.localRotation = Quaternion.identity;
+                _shown.dough.body.SetActive(false);
+                yield return new WaitForSeconds(0.35f);
+            }
+            _closing = false;
+            _moving = false;
+            Report();
+        }
+
+        /// <summary>Judges, pays and shows what the customer thought of it.</summary>
+        void Report()
+        {
+            var pie = _shown;
+            var served = _shift.Serve(_save, pie.ticket, pie.dough.pizza, new Forgive { bake = _perks.bakeForgive, slice = _perks.sliceForgive }, _perks.tips);
+            pie.served = true;
+            var earned = Achievements.Check(_save);
+            Keep();
+            Stage = Stage.Report;
+            var o = pie.order;
+            var text = new System.Text.StringBuilder($"ORDER #{o.number} · {o.customer}\n\"{served.line}\"\n{served.mood.ToString().ToUpperInvariant()}\n\n");
+            var rows = served.score.rows;
+            for (int i = 0; i < rows.Count; i += 2)
+                text.Append($"{rows[i].part,-8}{rows[i].percent,4}%   ").Append(i + 1 < rows.Count ? $"{rows[i + 1].part,-8}{rows[i + 1].percent,4}%" : "               ").Append('\n');
+            text.Append($"\nSCORE {served.score.total}  {served.score.rating.ToString().ToUpperInvariant()}\n");
+            foreach (var f in served.score.feedback) text.Append(f).Append('\n');
+            text.Append(served.mood == Mood.Refused ? "\nRefused: no sale." : $"\nSale {Career.Money(served.price)}   Tip {Career.Money(served.tip)}   +{served.xp} XP");
+            foreach (var a in earned) text.Append($"\n★ {a.name}  +{Career.Money(a.rewardCents)}");
+            _hud.Card(text.ToString());
+            _hud.Face(Portraits.Face(o.customer, served.mood));
+            _hud.Size("");
+            _hud.Stage("", "");
+            _sound.Play(served.mood <= Mood.Satisfied ? Sfx.Register : Sfx.Bad);
+            if (served.score.rating == Rating.Perfect) _sound.Play(Sfx.Good);
+            var next = _current != null ? ("Back to prep", (System.Action)(() => { ClearFinishing(); Resume(); }))
+                : _shift.Next() != null ? ("Next order", () => { ClearFinishing(); NewOrder(); })
+                : Baking ? ("To the oven", () => { ClearFinishing(); ShowOven(); })
+                : ("Clock out", ClockOut);
+            _hud.Buttons(next);
+        }
+
+        void ClearFinishing()
+        {
+            Unpacked();
+            foreach (var g in _grooves) if (g) Destroy(g);
+            _grooves.Clear();
+            _closing = false;
+            _cutting = false;
+            if (_cutter) _cutter.gameObject.SetActive(false);
+            if (_aim) _aim.gameObject.SetActive(false);
+            if (_shown != null && _shown.served) Drop(ref _shown);
+        }
+
+        // the wheel rides under the finger, with a faint line showing where the cut will fall
+        void FinishingFrame(bool down, Vector3 hit)
+        {
+            bool cutting = Stage == Stage.Cut && down && _cutting;
+            if (!_cutter)
+            {
+                if (!cutting) return;
+                _cutter = new GameObject("cutter").transform;
+                _cutter.SetParent(transform, false);
+                var steel = Look.Plain(0xd0d3d8, 0.8f, 0.95f);
+                var wheel = Shapes.Spawn("wheel", Shapes.Lathe(new[] { new Vector2(0.0001f, -0.002f), new Vector2(0.038f, 0f), new Vector2(0.0001f, 0.002f) }, 40), steel, _cutter, new Vector3(0, 0.038f, 0));
+                wheel.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                var wood = Look.Plain(0x3a1c10, 0.5f);
+                var grip = Shapes.Box(_cutter, wood, new Vector3(-0.062f, 0.085f, 0), new Vector3(0.10f, 0.022f, 0.022f), 0.01f);
+                grip.transform.localRotation = Quaternion.Euler(0, 0, -30f);
+                Shapes.Box(_cutter, steel, new Vector3(-0.012f, 0.052f, 0), new Vector3(0.044f, 0.008f, 0.008f), 0.003f).transform.localRotation = Quaternion.Euler(0, 0, -30f);
+                _aim = Shapes.Box(transform, Look.Emit(new Color(1f, 0.9f, 0.6f), 0.8f), Vector3.zero, new Vector3(1f, 0.0008f, 0.0018f), 0.0003f).transform;
+            }
+            _cutter.gameObject.SetActive(cutting);
+            _aim.gameObject.SetActive(cutting);
+            if (!cutting) return;
+            _cutter.position = new Vector3(hit.x, Kitchen.BoardTop + 0.014f, hit.z);
+            var d = _cutTo - _cutFrom;
+            if (d.magnitude > 0.05f) _cutter.rotation = Quaternion.Euler(0, -Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, 0);
+            var a = new Vector3(_cutFrom.x * Dough.Metre, Kitchen.BoardTop + 0.026f, _cutFrom.y * Dough.Metre);
+            var b = new Vector3(_cutTo.x * Dough.Metre, Kitchen.BoardTop + 0.026f, _cutTo.y * Dough.Metre);
+            _aim.position = (a + b) / 2;
+            _aim.localScale = new Vector3(Mathf.Max(0.001f, (b - a).magnitude), 1f, 1f);
+            if (d.magnitude > 0.05f) _aim.rotation = _cutter.rotation;
+        }
+    }
+}

@@ -59,6 +59,8 @@ namespace PizzaHustle
         public readonly List<Piece> pieces = new();
         public readonly List<Cut> cuts = new();
         public float bake;                   // oven seconds at normal heat
+        public SauceKind sauceKind = SauceKind.Tomato;
+        public bool plated;                  // served on a tray instead of boxed
         public bool boxed, sauceCup, ticketOn;
         public PizzaSize box;
     }

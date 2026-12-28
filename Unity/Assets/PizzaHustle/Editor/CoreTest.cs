@@ -13,7 +13,7 @@ namespace PizzaHustle.EditorTools
         public static void Run()
         {
             _failed = 0;
-            var order = Order.Make(1, new System.Random(1));       // medium pepperoni
+            var order = Order.From("pepperoni@medium", 101, new System.Random(1), 0);
             var good = Quality.Judge(order, Make(order), 90f);
             Check("a careful pizza is Perfect", good.rating == Rating.Perfect, good);
 
@@ -37,26 +37,78 @@ namespace PizzaHustle.EditorTools
             Check("an empty board is Poor", s.rating == Rating.Poor, s);
 
             var rng = new System.Random(7);
-            for (int i = 0; i < 200; i++)
+            for (int i = 0; i < 300; i++)
             {
-                var o = Order.Make(i, rng);
-                var x = Quality.Judge(o, Make(o), 100f);
+                var o = Order.From(i % 3 == 0 ? "half:pepperoni+mushroom@large" : "*", i, rng, 9);
+                var x = Quality.Judge(o, Make(o), 60f);
                 if (x.total < 95) { Check($"every order can be made Perfect (failed: {o.Ticket().Replace('\n', ' ')})", false, x); break; }
             }
+            var half = Order.From("half:pepperoni+mushroom@large", 1, rng, 9);
+            var swapped = Make(half);
+            for (int i = 0; i < swapped.pieces.Count; i++) { var pc = swapped.pieces[i]; pc.x = -pc.x; swapped.pieces[i] = pc; }
+            s = Quality.Judge(half, swapped, 60f);
+            Check("toppings on the wrong half cost points", s.total < 90, s);
+            var bbq = Order.From("bbq@medium", 1, rng, 9);
+            p = Make(bbq); p.sauceKind = SauceKind.Tomato;
+            s = Quality.Judge(bbq, p, 60f);
+            Check("wrong sauce is noticed", s.total <= 65, s);
 
+            var ids = new System.Collections.Generic.HashSet<string>();
+            foreach (var m in Missions.All) { ids.Add(m.id); foreach (var spec in m.orders) Order.From(spec, 1, rng, 9); }
+            Say($"campaign has {Missions.All.Count} missions with unique ids", ids.Count == Missions.All.Count && Missions.All.Count >= 50);
+
+            // a whole career, playing every mission well
             var save = new SaveData();
-            var shift = new Shift();
-            shift.Serve(save, good); shift.Serve(save, good); shift.ClockOut(save);
-            Check("two perfects pay tips, streak and wage", save.cents == 600 + 700 + 700, good);
+            foreach (var m in Missions.All)
+            {
+                if (m.task == Task.OwnShop) { Say("can afford the restaurant when asked", Restaurant.BuyShop(save, "Test Pies")); Say($"  money then {save.cents / 100} rank {save.rank}", true); }
+                if (m.task == Task.Buy)
+                    foreach (var u in Shop.All) if (save.upgrades.Count < m.target) Shop.Buy(save, u);
+                if (m.task != Task.Shift)
+                {
+                    if ((m.task == Task.Buy || m.task == Task.OwnShop) && !Missions.Satisfied(save, m)) Say($"mission {m.id} {m.title} can be satisfied (rank {save.rank}, ${save.cents / 100})", false);
+                    save.Complete(m.id, 3); save.xp += m.rewardXp; save.Earn(m.rewardCents); Career.Promote(save); continue;
+                }
+                var shift = new Shift(save, m, rng, Shop.PerksOf(save));
+                foreach (var t in shift.tickets) { t.started = true; t.waited = 60f; shift.Serve(save, t, Make(t.order), default, 1f); }
+                shift.seconds = 60f * shift.tickets.Count;
+                var rec = shift.ClockOut(save);
+                if (!rec.passed) Say($"mission {m.id} {m.title} passes when played well (goal {m.goal} {m.target}, got avg {shift.Average} tips {shift.tipCents} perfects {shift.perfects})", false);
+                // spend like a player who buys the cheap things as they appear
+                if (save.cents > 40000 && !save.ownsShop && save.rank >= Restaurant.NeedsRank) continue;
+                foreach (var u in Shop.All) if (u.cents < save.cents / 3) Shop.Buy(save, u);
+            }
+            Say($"a perfect career finishes: rank {Career.Ranks[save.rank].title}, ${save.cents / 100}, {save.done.Count} done, {save.achievements.Count} achievements", save.done.Count == Missions.All.Count && save.rank >= 8);
+
+            var fresh = new SaveData();
+            var first = new Shift(fresh, Missions.All[4], rng, Shop.PerksOf(fresh));
+            first.Serve(fresh, first.tickets[0], new Pizza(), default, 1f);
+            Say("a beginner is never refused", first.refused == 0);
+            var late = new Shift(fresh, Missions.All[13], rng, Shop.PerksOf(fresh));
+            late.Tick(100000f);
+            Say("customers give up after their patience", late.walked == 1);
 
             string path = Path.Combine(Path.GetTempPath(), "pizzahustle-test.json");
             SaveStore.Save(save, path);
+            SaveStore.Save(save, path);          // the second write keeps the first as a backup
             var back = SaveStore.Load(path);
-            Check("save round trip", back.cents == save.cents && back.xp == save.xp, good);
-            File.Delete(path);
+            Say("save round trip", back.cents == save.cents && back.xp == save.xp && back.done.Count == save.done.Count && back.upgrades.Count == save.upgrades.Count && back.ownsShop);
+            File.WriteAllText(path, "{\"version\":1,\"cents\":700,\"xp\":50,\"orders\":2}");
+            back = SaveStore.Load(path);
+            Say("a version 1 save still loads", back.cents == 700 && back.orders == 2 && back.done.Count == 0 && back.version == SaveData.Version);
+            File.WriteAllText(path, "not json");
+            back = SaveStore.Load(path);
+            Say("a damaged save falls back to the backup", back.done.Count == Missions.All.Count);
+            foreach (var f in new[] { "", ".bak", ".bad", ".tmp" }) if (File.Exists(path + f)) File.Delete(path + f);
 
             Debug.Log($"PHTEST done failed={_failed}");
             EditorApplication.Exit(_failed == 0 ? 0 : 1);
+        }
+
+        static void Say(string what, bool ok)
+        {
+            if (!ok) _failed++;
+            Debug.Log($"PHTEST {(ok ? "ok  " : "FAIL")} {what}");
         }
 
         static void Check(string what, bool ok, Score s)
@@ -69,7 +121,7 @@ namespace PizzaHustle.EditorTools
         static Pizza Make(Order o)
         {
             float r = Menu.Radius(o.size);
-            var p = new Pizza { radius = r, crust = o.crust, bake = Menu.BakeSeconds(o.doneness), boxed = true, box = o.size, sauceCup = o.sauceCup, ticketOn = true };
+            var p = new Pizza { radius = r, sauceKind = o.sauceKind, plated = o.dineIn, crust = o.crust, bake = Menu.BakeSeconds(o.doneness), boxed = true, box = o.size, sauceCup = o.sauceCup, ticketOn = true };
             for (int j = 0; j < Spread.Size; j++)
                 for (int i = 0; i < Spread.Size; i++)
                 {
@@ -78,21 +130,31 @@ namespace PizzaHustle.EditorTools
                     p.sauce.depth[j * Spread.Size + i] = Menu.Depth(o.sauce);
                     p.cheese.depth[j * Spread.Size + i] = Menu.Depth(o.cheese);
                 }
-            foreach (var t in o.toppings)
+            foreach (Topping t in Enum.GetValues(typeof(Topping)))
             {
-                int n = (int)Math.Round(Menu.Pieces(t) * r * r);
+                int n = o.Need(t);
+                bool left = o.toppings.Contains(t), right = o.otherHalf != null && o.otherHalf.Contains(t);
                 for (int i = 0; i < n; i++)
                 {
                     // a sunflower pattern fills a disc evenly
                     double a = i * 2.39996, d = r * 0.82 * Math.Sqrt((i + 0.5) / n);
-                    p.pieces.Add(new Piece { kind = t, x = (float)(d * Math.Cos(a)), y = (float)(d * Math.Sin(a)) });
+                    float x = (float)(d * Math.Cos(a)), y = (float)(d * Math.Sin(a));
+                    if (o.otherHalf != null && left != right) x = left ? -Math.Abs(x) - 0.01f : Math.Abs(x) + 0.01f;
+                    p.pieces.Add(new Piece { kind = t, x = x, y = y });
                 }
             }
-            for (int i = 0; i < o.slices / 2; i++)
-            {
-                double a = Math.PI * i / (o.slices / 2) + 0.01;
-                p.cuts.Add(new Cut { nx = (float)Math.Cos(a), ny = (float)Math.Sin(a) });
-            }
+            if (o.cut == CutStyle.Squares)
+                foreach (float at in new[] { -r / 3f, r / 3f })
+                {
+                    p.cuts.Add(new Cut { nx = 1f, offset = at });
+                    p.cuts.Add(new Cut { ny = 1f, offset = at });
+                }
+            else
+                for (int i = 0; i < o.slices / 2; i++)
+                {
+                    double a = Math.PI * i / (o.slices / 2) + 0.01;
+                    p.cuts.Add(new Cut { nx = (float)Math.Cos(a), ny = (float)Math.Sin(a) });
+                }
             return p;
         }
     }

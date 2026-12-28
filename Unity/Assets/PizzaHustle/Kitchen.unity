@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1279226193
+--- !u!1 &1036907899
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1279226195}
-  - component: {fileID: 1279226194}
+  - component: {fileID: 1036907901}
+  - component: {fileID: 1036907900}
   m_Layer: 0
   m_Name: Pizza Hustle
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1279226194
+--- !u!114 &1036907900
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1279226193}
+  m_GameObject: {fileID: 1036907899}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b83814b3e47fe1949a0ab3e007bf0acb, type: 3}
@@ -155,13 +155,13 @@ MonoBehaviour:
   photo: {fileID: 2100000, guid: ca57e488c1244184d8505cd3702a9ef6, type: 2}
   glass: {fileID: 2100000, guid: adfcb5483c206c045a68c773aa5ccacd, type: 2}
   profile: {fileID: 11400000, guid: 26bbf6b1799eb134588bcebc5e0ddfcc, type: 2}
---- !u!4 &1279226195
+--- !u!4 &1036907901
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1279226193}
+  m_GameObject: {fileID: 1036907899}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -174,4 +174,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1279226195}
+  - {fileID: 1036907901}

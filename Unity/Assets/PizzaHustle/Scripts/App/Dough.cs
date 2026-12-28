@@ -13,6 +13,8 @@ namespace PizzaHustle
         const float Span = 1.25f, StartRadius = 0.33f;
 
         public readonly Pizza pizza = new();
+        public float stretch = 1f;          // a dough roller helps
+        public bool sturdy;                 // commercial mixer dough does not tear
         public float Natural { get; private set; }          // the size this portion is meant to reach
         public float Mean { get; private set; }
         public bool Rolled => _rolled > _pulled;
@@ -82,6 +84,15 @@ namespace PizzaHustle
             Object.Destroy(_mesh); Object.Destroy(_albedo); Object.Destroy(_normal);
         }
 
+        /// <summary>Somebody else's hands: the dough arrives stretched, a touch off round.</summary>
+        public void Fit(float radius)
+        {
+            for (int s = 0; s < Spokes; s++) _radius[s] = radius * (1f + Mathf.Sin(s * Mathf.PI * 6f / Spokes) * 0.025f);
+            Settle(0f);
+            Shape();
+            Paint(-Span, -Span, Span, Span);
+        }
+
         public void Reset(float natural)
         {
             Natural = natural;
@@ -132,7 +143,7 @@ namespace PizzaHustle
             for (int s = 0; s < Spokes; s++)
             {
                 float off = Mathf.DeltaAngle(s * 360f / Spokes, angle * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-                _radius[s] += outward * give * (0.55f * Mathf.Exp(-off * off / 0.55f) + 0.1f);
+                _radius[s] += outward * stretch * give * (0.55f * Mathf.Exp(-off * off / 0.55f) + 0.1f);
             }
             _pulled += outward;
             Relax(0.18f);
@@ -151,7 +162,7 @@ namespace PizzaHustle
             {
                 float a = s * Mathf.PI * 2f / Spokes;
                 float along = Mathf.Abs(Mathf.Cos(a) * dir.x + Mathf.Sin(a) * dir.y);
-                _radius[s] += length * give * 0.2f * (0.25f + along * along);
+                _radius[s] += length * stretch * give * 0.2f * (0.25f + along * along);
             }
             _rolled += length;
             Relax(0.3f);
@@ -189,7 +200,7 @@ namespace PizzaHustle
             // too far in one direction, or too far altogether: it strains, then gives way
             bool stretched = Mean > Natural * 1.14f || max > Mean * 1.3f + 0.04f;
             _strain = stretched ? _strain + effort : Mathf.Max(0f, _strain - effort);
-            if (_strain < 0.14f || pizza.tears >= 3 || max < _tornAt + 0.08f) return false;
+            if (sturdy || _strain < 0.14f || pizza.tears >= 3 || max < _tornAt + 0.08f) return false;
             _strain = 0f;
             _tornAt = max;
             pizza.tears++;
@@ -368,8 +379,10 @@ namespace PizzaHustle
                     if (wet > 0f)
                     {
                         var red = Color.Lerp(thin, deep, Mathf.Clamp01((d - 0.6f) / 1.3f + dark * 0.55f)) * (0.78f + g * 0.3f + mottle * 0.18f);
+                        if (pizza.sauceKind != SauceKind.Tomato)
+                            red = (pizza.sauceKind == SauceKind.Bbq ? new Color(0.27f, 0.09f, 0.025f) : new Color(0.86f, 0.33f, 0.025f)) * (0.85f + g * 0.3f);
                         if (Look.Hash(x, y) > 0.982f) red = new Color(0.22f, 0.21f, 0.04f);      // herbs
-                        if (_saucePhoto != null)
+                        if (_saucePhoto != null && pizza.sauceKind == SauceKind.Tomato)
                             red = (Color)_saucePhoto.At(p.x / 1.2f + 0.5f, p.y / 1.2f + 0.5f) * (1f - Mathf.Clamp01((d - 0.6f) / 1.3f) * 0.35f);
                         red = Color.Lerp(red, umber, dark * 0.3f);
                         red = Color.Lerp(red, coal, burnt * 0.75f);

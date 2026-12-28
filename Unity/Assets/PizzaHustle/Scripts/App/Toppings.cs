@@ -9,11 +9,10 @@ namespace PizzaHustle
         static Mesh[] _mesh;
         static Material[] _material;
         static Texture[] _raw, _baked;
-        static readonly int[] Cooked = { 0x9c6a52, 0xa4795c, 0xc79b72, 0xd8b48a, 0x9a9c6c };
-
+        
         public static Mesh Mesh(Topping t) { Make(); return _mesh[(int)t]; }
         public static Material Skin(Topping t) { Make(); return _material[(int)t]; }
-        public static string Name(Topping t) => t == Topping.GreenPepper ? "Green pepper" : t.ToString();
+        public static string Name(Topping t) => Menu.Name(t);
 
         /// <summary>Cooks one skin; 0 seconds is raw.</summary>
         public static void Tint(Material m, Topping t, float bake)
@@ -29,10 +28,13 @@ namespace PizzaHustle
         static void Make()
         {
             if (_mesh != null) return;
-            _mesh = new[] { Pepperoni(), Sausage(), Mushroom(), Arc(0.017f, 3.6f, 0.0035f, 0.004f), Arc(0.022f, 1.7f, 0.0065f, 0.005f) };
-            _material = new Material[5];
-            _raw = new Texture[5]; _baked = new Texture[5];
-            for (int i = 0; i < 5; i++)
+            _mesh = new[] { Pepperoni(), Sausage(), Mushroom(), Arc(0.017f, 3.6f, 0.0035f, 0.004f), Arc(0.022f, 1.7f, 0.0065f, 0.005f),
+                Chunk(new Vector3(0.022f, 0.005f, 0.022f), 0.0018f, 0.06f), Chunk(new Vector3(0.019f, 0.009f, 0.015f), 0.004f, 0.18f),
+                Chunk(new Vector3(0.028f, 0.0045f, 0.009f), 0.0015f, 0.3f), Arc(0.0075f, 6.283f, 0.0055f, 0.0045f),
+                Chunk(new Vector3(0.022f, 0.012f, 0.018f), 0.005f, 0.35f), Leaf() };
+            _material = new Material[Menu.Toppings];
+            _raw = new Texture[Menu.Toppings]; _baked = new Texture[Menu.Toppings];
+            for (int i = 0; i < Menu.Toppings; i++)
             {
                 var kind = (Topping)i;
                 _material[i] = Skinned(kind, false);
@@ -85,6 +87,18 @@ namespace PizzaHustle
                 }
                 case Topping.Onion:
                     return Color.Lerp(Look.Hex(done ? 0x9a5678 : 0xb77aa6), Look.Hex(done ? 0xe6c9b0 : 0xf1e4ea), Mathf.Clamp01(Look.Noise(u * 40f, v * 3f) * 1.6f - 0.2f));
+                case Topping.Ham:
+                    return Color.Lerp(Look.Hex(done ? 0xb8584a : 0xe08f8a), Look.Hex(done ? 0xd98a6a : 0xf1b0a8), fbm);
+                case Topping.Pineapple:
+                    return Color.Lerp(Look.Hex(done ? 0xd99a18 : 0xf2cf3a), Look.Hex(done ? 0xf0c040 : 0xfae577), Look.Noise(u * 30f, v * 6f));
+                case Topping.Bacon:
+                    return Look.Noise(u * 5f, v * 24f) > 0.56f ? Look.Hex(done ? 0xd9a070 : 0xf0d8c8) : Color.Lerp(Look.Hex(done ? 0x6e1c0c : 0xa83a30), Look.Hex(done ? 0x8e3010 : 0xbe4a40), fbm);
+                case Topping.Olive:
+                    return Color.Lerp(Look.Hex(0x0f0d10), Look.Hex(0x2b2430), fbm);
+                case Topping.Chicken:
+                    return Color.Lerp(Look.Hex(done ? 0xc88a48 : 0xe8cdb0), Look.Hex(done ? 0xeac58c : 0xf4e2cc), fbm);
+                case Topping.Basil:
+                    return Color.Lerp(Look.Hex(done ? 0x1f4210 : 0x2f7a1c), Look.Hex(done ? 0x3f6a1e : 0x55a834), Mathf.Abs(u - 0.5f) < 0.02f ? 1f : fbm);
                 default:
                     return Color.Lerp(Look.Hex(done ? 0x355016 : 0x2f6b1c), Look.Hex(done ? 0x7c8a32 : 0x5c9a2e), fbm);
             }
@@ -107,6 +121,36 @@ namespace PizzaHustle
             m.vertices = v;
             m.RecalculateNormals();
             Flat(m, 0.03f);
+            return m;
+        }
+
+        /// <summary>A diced or torn piece: a rounded box, knocked out of shape.</summary>
+        static Mesh Chunk(Vector3 size, float round, float rough)
+        {
+            var m = Shapes.RoundedBox(size, round);
+            var v = m.vertices;
+            var uv = new Vector2[v.Length];
+            for (int i = 0; i < v.Length; i++)
+            {
+                v[i] *= 1f + (Look.Noise(v[i].x * 300f + v[i].y * 170f, v[i].z * 300f) - 0.5f) * rough * 2f;
+                v[i].y += size.y * 0.5f;
+                uv[i] = new Vector2(v[i].x / size.x, v[i].z / size.z) * 0.9f + Vector2.one * 0.5f;
+            }
+            m.vertices = v;
+            m.uv = uv;
+            m.RecalculateNormals();
+            m.RecalculateTangents();
+            return m;
+        }
+
+        static Mesh Leaf()
+        {
+            var m = Shapes.Lathe(new[] { new Vector2(0.0001f, 0.0016f), new Vector2(0.01f, 0.0012f), new Vector2(0.019f, 0.0035f), new Vector2(0.018f, 0.0045f), new Vector2(0.0001f, 0.0028f) }, 24);
+            var v = m.vertices;
+            for (int i = 0; i < v.Length; i++) v[i].z *= 0.55f * (1f - Mathf.Max(0f, Mathf.Abs(v[i].x) - 0.008f) * 45f);
+            m.vertices = v;
+            m.RecalculateNormals();
+            Flat(m, 0.038f);
             return m;
         }
 
@@ -197,7 +241,7 @@ namespace PizzaHustle
             _pizza = pizza;
         }
 
-        readonly Material[] _skins = new Material[5];         // this pizza's own, so it browns alone
+        readonly Material[] _skins = new Material[Menu.Toppings];         // this pizza's own, so it browns alone
 
         Material Skin(Topping t) => _skins[(int)t] ? _skins[(int)t] : _skins[(int)t] = new Material(Food.Skin(t));
 

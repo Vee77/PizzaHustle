@@ -1,0 +1,439 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PizzaHustle
+{
+    /// <summary>Everything read and chosen between shifts.</summary>
+    public partial class App
+    {
+        int _chapter = 1, _talk;
+        string _shopGroup = "Ovens", _placeTab = "Books", _nameDraft = "";
+        bool _sure;
+
+        public Screens Menus => _screens;
+
+        partial void DevRow(Page p);
+
+        Page Sheet(string title, string note = "") => new()
+        {
+            title = title, note = note,
+            purse = $"{Career.Money(_save.cents)}\n{Career.Ranks[_save.rank].title}"
+        };
+
+        void Show(Page p) => _screens.Show(p);
+
+        /// <summary>Redraws the page without losing the place in the list.</summary>
+        void Again(Action page)
+        {
+            float at = _screens.Scroll;
+            page();
+            _screens.Page.scroll = at;
+            _screens.Show(_screens.Page);
+        }
+
+        public void MainMenu()
+        {
+            string name = _save.ownsShop ? _save.shopName.ToUpperInvariant() : "PIZZA HUSTLE";
+            var p = Sheet(name, _save.shifts == 0 && _save.done.Count == 0 ? "Your first day. The dough is waiting." : $"Shift {_save.shifts + 1}. {_save.orders} pizzas served so far.");
+            var next = Missions.Next(_save);
+            if (next != null)
+                p.Add($"Campaign: {next.title}", $"Chapter {next.chapter}, {Missions.Chapters[next.chapter - 1]}. {next.brief}", _save.done.Count == 0 ? "Start" : "Continue", () => Begin(next), true, true);
+            p.Add("Open shift", "A regular shift at your level: tickets, tips and wages.", "Clock in", () => StartShift(null), _save.done.Count >= 6 || _save.shifts >= 2);
+            p.Add("All missions", $"{_save.done.Count} of {Missions.All.Count} done.", "Browse", () => ShowMissions(next?.chapter ?? 1));
+            p.Add("Career", CareerLine(), "View", ShowCareer);
+            p.Add("Equipment shop", $"{_save.upgrades.Count} of {Shop.All.Count} owned.", "Shop", () => ShowShop(_shopGroup));
+            p.Add(_save.ownsShop ? "Your restaurant" : "A place of your own", _save.ownsShop ? $"Yesterday's profit: {Career.Money(_save.lastDayProfit)}." : $"Opens at {Career.Ranks[Restaurant.NeedsRank].title}. {Career.Money(Restaurant.PriceCents)} to sign the lease.", "Open", ShowRestaurant);
+            p.Add("Recipe book", $"{Recipes.Unlocked(_save.rank).Count} of {Recipes.All.Count} on the menu.", "Read", ShowRecipes);
+            p.Add("Achievements", $"{_save.achievements.Count} of {Achievements.All.Length} earned.", "See", ShowAwards);
+            p.Add("Settings", "Sound, and starting over.", "Open", ShowSettings);
+            DevRow(p);
+            Show(p);
+        }
+
+        string CareerLine()
+        {
+            if (_save.rank + 1 >= Career.Ranks.Length) return "Top of the ladder.";
+            var n = Career.Ranks[_save.rank + 1];
+            return $"Next: {n.title}. XP {_save.xp}/{n.xp}, missions {_save.done.Count}/{n.missions}" + (_save.rank + 1 >= 8 && !_save.ownsShop ? ", and your own restaurant" : "");
+        }
+
+        public void ShowCareer()
+        {
+            var p = Sheet("YOUR CAREER", CareerLine());
+            var r = Career.Ranks[_save.rank];
+            p.Add($"{r.title}", $"Wage {Career.Money(r.wageCents)} a shift. {r.perk}", null, null, true, true);
+            p.Add("Record", $"{_save.orders} served · {_save.perfects} perfect · {_save.burnt} burnt · {_save.refused} refused\n{_save.shifts} shifts · best streak {_save.bestStreak} · tips {Career.Money(_save.tipsTotal)} · earned {Career.Money(_save.earnedTotal)}");
+            for (int i = 0; i < Career.Ranks.Length; i++)
+            {
+                var k = Career.Ranks[i];
+                string need = i == 0 ? "Where everyone starts." : $"{k.xp} XP and {k.missions} missions. Bonus {Career.Money(k.bonusCents)}, wage {Career.Money(k.wageCents)}.";
+                p.Add($"{(i <= _save.rank ? "✓ " : "")}{k.title}", $"{need} {k.perk}", null, null, i <= _save.rank + 1);
+            }
+            p.foot.Add(("Back", MainMenu));
+            Show(p);
+        }
+
+        public void ShowMissions(int chapter)
+        {
+            _chapter = chapter;
+            var p = Sheet($"CHAPTER {chapter}: {Missions.Chapters[chapter - 1].ToUpperInvariant()}", $"{_save.done.Count} of {Missions.All.Count} missions done");
+            for (int c = 1; c <= Missions.Chapters.Length; c++) { int k = c; p.tabs.Add(($"Ch {c}", c == chapter, () => ShowMissions(k))); }
+            var next = Missions.Next(_save);
+            for (int i = 0; i < Missions.All.Count; i++)
+            {
+                var m = Missions.All[i];
+                if (m.chapter != chapter) continue;
+                bool open = Missions.Open(_save, i);
+                int stars = _save.StarsFor(m.id);
+                string goal = m.GoalText();
+                p.Add($"{m.title}  {new string('★', stars)}", $"{m.brief}{(goal.Length > 0 ? "\n" + goal + "." : "")}  Pays {Career.Money(m.rewardCents)}.",
+                    !open ? "Locked" : stars > 0 ? "Replay" : "Start", () => Begin(m), open, m == next);
+            }
+            p.foot.Add(("Back", MainMenu));
+            Show(p);
+        }
+
+        /// <summary>Sends the player where a mission happens.</summary>
+        public void Begin(Mission m)
+        {
+            switch (m.task)
+            {
+                case Task.Shift: StartShift(m); break;
+                case Task.Talk: _talk = 0; Talk(m); break;
+                case Task.Buy:
+                case Task.OwnShop:
+                    if (Missions.Satisfied(_save, m)) CompleteJob(m);
+                    else if (m.task == Task.Buy) { _hud.Hint(""); ShowShop(_shopGroup, m.brief + $" ({_save.upgrades.Count}/{m.target})"); }
+                    else ShowRestaurant();
+                    break;
+                default: StartChore(m); break;
+            }
+        }
+
+        static readonly string[] Welcome =
+        {
+            "You're the new busboy? Good. I'm Sal. This is my place, such as it is.",
+            "Rule one: the customer reads the ticket back to me with their face. Get it wrong and I see it.",
+            "Rule two: clean as you go. A sticky table loses me a regular.",
+            "You keep your head down and your dough round, and one day you might run a kitchen. Now grab a rag.",
+        };
+
+        void Talk(Mission m)
+        {
+            var p = Sheet("SAL, THE MANAGER", Welcome[_talk]);
+            p.face = Portraits.Face("Sal the manager", _talk == 1 ? Mood.Disappointed : Mood.Satisfied);
+            p.foot.Add((_talk + 1 < Welcome.Length ? "Next" : "Yes, boss", () =>
+            {
+                if (++_talk < Welcome.Length) Talk(m);
+                else CompleteJob(m);
+            }));
+            Show(p);
+        }
+
+        /// <summary>The notice before a shift. The clocks start when the player does.</summary>
+        void Briefing(Action go)
+        {
+            var m = _shift.mission;
+            var p = Sheet(m != null ? m.title.ToUpperInvariant() : "OPEN SHIFT", m != null ? m.brief : "Take the tickets as they come.");
+            if (m != null) p.Add("Goal", m.GoalText(), null, null, true, true);
+            if (_shift.ev != null) p.Add(_shift.ev.name, _shift.ev.text);
+            p.Add($"{_shift.tickets.Count} ticket{(_shift.tickets.Count > 1 ? "s" : "")} tonight",
+                _shift.tickets[0].patience <= 0f || _shift.beginner ? "No one is in a hurry. Take your time." : "Customers who wait too long walk out. Keep the oven working.");
+            if (_shift.tickets.Count > 1 && _perks.ovenSlots == 1) p.Add("One oven space", "The second space is in the equipment shop.");
+            p.foot.Add(("Not yet", Door));
+            p.foot.Add(("Start", () => { _screens.Close(); go(); }));
+            Show(p);
+        }
+
+        public void CompleteJob(Mission m)
+        {
+            bool first = !_save.done.Contains(m.id);
+            _save.Complete(m.id, 3);
+            int pay = first ? m.rewardCents : 0, xp = first ? m.rewardXp : 0;
+            _save.Earn(pay); _save.xp += xp;
+            var promos = Career.Promote(_save);
+            var awards = Achievements.Check(_save);
+            Keep();
+            _sound.Play(promos.Count > 0 ? Sfx.Fanfare : Sfx.Register);
+            var p = Sheet("JOB DONE", m.title);
+            p.Add($"Pay {Career.Money(pay)}   +{xp} XP", first ? "" : "Already paid for this one.", null, null, true, true);
+            News(p, promos, awards);
+            After(p);
+            Show(p);
+        }
+
+        void News(Page p, List<Rank> promos, List<Achievement> awards)
+        {
+            foreach (var r in promos) p.Add($"PROMOTED: {r.title}", $"Bonus {Career.Money(r.bonusCents)}. Wage now {Career.Money(r.wageCents)} a shift. {r.perk}", null, null, true, true);
+            foreach (var a in awards) p.Add($"★ {a.name}", $"{a.text} +{Career.Money(a.rewardCents)}", null, null, true, true);
+        }
+
+        void After(Page p)
+        {
+            var next = Missions.Next(_save);
+            p.foot.Add(("Main menu", Door));
+            if (next != null) p.foot.Add(("Next mission", () => Begin(next)));
+        }
+
+        /// <summary>Ends the shift and hands over the receipt.</summary>
+        public void ClockOut()
+        {
+            if (_shift == null) { Door(); return; }
+            var shift = _shift;
+            var r = shift.ClockOut(_save);
+            Keep();
+            _shift = null;
+            ClearKitchen();
+            Stage = Stage.Door;
+            FrontView();
+            Bare();
+            _sound.Play(r.promotions.Count > 0 ? Sfx.Fanfare : r.passed ? Sfx.Register : Sfx.Bad);
+            var m = shift.mission;
+            var p = Sheet(m == null ? "CLOSING TIME" : r.passed ? "MISSION COMPLETE" : "NOT THIS TIME",
+                m == null ? "" : r.passed ? $"{m.title}  {new string('★', r.stars)}" : $"{m.title}: {m.GoalText()}. Have another go.");
+            p.Add("The shift", $"Served {shift.served} · perfect {shift.perfects} · refused {shift.refused} · walked out {shift.walked} · burnt {shift.burnt}\nAverage score {shift.Average} · time {(int)shift.seconds / 60}:{(int)shift.seconds % 60:00}");
+            p.Add($"Take home {Career.Money(r.total)}", $"Wage {Career.Money(r.wage)} · tips {Career.Money(shift.tipCents)} · mission {Career.Money(r.reward)} · bonus {Career.Money(r.bonus)}\n+{r.xp} XP", null, null, true, true);
+            if (r.books is Restaurant.Books b)
+                p.Add($"{_save.shopName}: profit {Career.Money(b.Profit)}", $"Sales {Career.Money(b.sales)} · food {Career.Money(b.ingredients)} · wages {Career.Money(b.wages)}\nRent {Career.Money(b.rent)} · utilities {Career.Money(b.utilities)} · repairs {Career.Money(b.repairs)}");
+            News(p, r.promotions, r.achievements);
+            if (shift.ev != null && shift.ev.discount > 0f) p.Add("Equipment sale", "20% off in the shop until your next shift ends.");
+            if (m != null && !r.passed) { p.foot.Add(("Main menu", Door)); p.foot.Add(("Try again", () => StartShift(m))); }
+            else After(p);
+            Show(p);
+        }
+
+        void PauseMenu()
+        {
+            var p = Sheet("PAUSED", "Clocks and ovens are stopped.");
+            p.Add("Sound", _save.muted ? "Muted" : "On", _save.muted ? "Unmute" : "Mute", () => { _save.muted = !_save.muted; ApplyVolume(); Keep(); PauseMenu(); });
+            p.foot.Add(("Leave the shift", Door));
+            p.foot.Add(("Back to work", _screens.Close));
+            Show(p);
+        }
+
+        public void ShowShop(string group) => ShowShop(group, null);
+
+        public void ShowShop(string group, string note)
+        {
+            _shopGroup = group;
+            var p = Sheet("EQUIPMENT SHOP", note ?? (_save.discount > 0f ? "SALE: 20% off everything today." : "Equipment stays yours and changes the kitchen."));
+            foreach (var g in new[] { "Ovens", "Preparation", "Tools", "Storage" }) { var k = g; p.tabs.Add((g, g == group, () => ShowShop(k, note))); }
+            foreach (var u in Shop.All)
+            {
+                if (u.group != group) continue;
+                var item = u;
+                string why = Shop.Blocked(_save, u, _save.discount);
+                string sub = u.benefit + (why == null || why == "Owned" ? "" : $"  ({why})");
+                p.Add(u.name, sub, why == "Owned" ? "Owned" : "Buy " + Career.Money(Shop.Price(u, _save.discount)), () => Buy(item.id), why == null, why == "Owned");
+            }
+            p.foot.Add(("Back", () => { var m = Missions.Next(_save); if (m != null && m.task == Task.Buy && Missions.Satisfied(_save, m)) CompleteJob(m); else MainMenu(); }));
+            Show(p);
+        }
+
+        public bool Buy(string id)
+        {
+            if (!Shop.Buy(_save, Shop.Find(id), _save.discount)) return false;
+            var awards = Achievements.Check(_save);
+            ApplyPerks();
+            FrontView();
+            Keep();
+            _sound.Play(Sfx.Register);
+            var group = _shopGroup;
+            if (_screens.Open) Again(() => ShowShop(group, awards.Count > 0 ? $"★ {awards[0].name}  +{Career.Money(awards[0].rewardCents)}" : "Installed."));
+            return true;
+        }
+
+        public void ShowRestaurant()
+        {
+            if (!_save.ownsShop) { ShowLease(); return; }
+            var p = Sheet(_save.shopName.ToUpperInvariant(), $"{Restaurant.Seats(_save)} seats · charm {Restaurant.Charm(_save)} · last day's profit {Career.Money(_save.lastDayProfit)}");
+            foreach (var tab in new[] { "Books", "Decor", "Staff", "Menu" }) { var k = tab; p.tabs.Add((tab, tab == _placeTab, () => { _placeTab = k; ShowRestaurant(); })); }
+            if (_placeTab == "Books")
+            {
+                var b = Restaurant.Day(_save, 0, 0.8f);
+                p.Add("A typical day, before your own sales", $"Sales {Career.Money(b.sales)} · food {Career.Money(b.ingredients)} · wages {Career.Money(b.wages)} · rent {Career.Money(b.rent)} · utilities {Career.Money(b.utilities)}\nAbout {Career.Money(b.Profit)} a day. It is booked each time you clock out.", null, null, true, true);
+                p.Add("How to grow it", "Seats and charm bring customers. Staff add sales but draw wages. Your own cooking sets the reputation.");
+                p.Add("Name", _save.shopName, "Rename", () => { _placeTab = "Name"; ShowRestaurant(); });
+            }
+            else if (_placeTab == "Name")
+            {
+                p.field = _save.shopName;
+                p.typed = v => { if (v.Trim().Length > 0) _save.shopName = v.Trim(); };
+                p.Add("Type a new name above, then save it.", "", "Save", () => { _placeTab = "Books"; Keep(); Dress(); ShowRestaurant(); });
+            }
+            else if (_placeTab == "Decor")
+                foreach (var d in Restaurant.Catalog)
+                {
+                    var item = d;
+                    bool owned = _save.decor.Contains(d.id);
+                    p.Add(d.name, $"{d.group}. Charm +{d.charm}" + (d.seats > 0 ? $", seats +{d.seats}" : ""), owned ? "Installed" : "Buy " + Career.Money(d.cents),
+                        () => { if (!Restaurant.BuyDecor(_save, item)) return; Keep(); Dress(); _sound.Play(Sfx.Register); Again(ShowRestaurant); }, !owned && _save.cents >= d.cents, owned);
+                }
+            else if (_placeTab == "Staff") StaffRows(p);
+            else
+            {
+                p.Add("Your menu decides what open shifts order.", "Missions keep their own tickets.");
+                foreach (var recipe in Recipes.Unlocked(_save.rank))
+                {
+                    var id = recipe.id;
+                    bool off = _save.offMenu.Contains(id);
+                    p.Add(recipe.name, off ? "Off the menu" : "On the menu", off ? "Put back" : "Take off",
+                        () => { if (off) _save.offMenu.Remove(id); else _save.offMenu.Add(id); Keep(); Again(ShowRestaurant); }, true, !off);
+                }
+            }
+            p.foot.Add(("Back", MainMenu));
+            Show(p);
+        }
+
+        void StaffRows(Page p)
+        {
+            foreach (var person in Restaurant.People)
+            {
+                var who = person;
+                int skill = Restaurant.Skill(_save, person.id);
+                int cost = skill == 0 ? person.hireCents : Restaurant.TrainCents(person, skill);
+                bool can = skill < 3 && _save.rank >= person.rank && _save.cents >= cost;
+                string state = skill == 0 ? (_save.rank < person.rank ? $"Needs rank: {Career.Ranks[person.rank].title}." : "Not hired.") : $"Skill {skill} of 3.";
+                p.Add(person.role, $"{person.benefit} Wage {Career.Money(person.wageCents)} a day per skill level. {state}",
+                    skill >= 3 ? "Fully trained" : (skill == 0 ? "Hire " : "Train ") + Career.Money(cost),
+                    () => { if (!Restaurant.Hire(_save, who)) return; Keep(); _sound.Play(Sfx.Register); Again(ShowRestaurant); }, can, skill > 0);
+            }
+        }
+
+        void ShowLease()
+        {
+            if (_nameDraft.Length == 0) _nameDraft = Restaurant.Names[0];
+            bool rank = _save.rank >= Restaurant.NeedsRank, money = _save.cents >= Restaurant.PriceCents;
+            var p = Sheet("A PLACE OF YOUR OWN", "A small storefront on the corner, lease and keys.");
+            p.field = _nameDraft;
+            p.typed = v => _nameDraft = v;
+            p.Add(Career.Money(Restaurant.PriceCents) + " to sign", !rank ? $"The bank wants a {Career.Ranks[Restaurant.NeedsRank].title} at least." : !money ? $"You have {Career.Money(_save.cents)}." : "Name it above, then sign.",
+                "Sign the lease", () => BuyShop(_nameDraft), rank && money, rank && money);
+            foreach (var n in Restaurant.Names) { var name = n; p.Add(n, "", "Use this name", () => { _nameDraft = name; Again(ShowRestaurant); }, true, n == _nameDraft); }
+            // hired hands can be taken on for shifts before owning
+            if (_save.rank >= 5) StaffRows(p);
+            p.foot.Add(("Back", MainMenu));
+            Show(p);
+        }
+
+        public bool BuyShop(string name)
+        {
+            name = name.Trim().Length == 0 ? Restaurant.Names[0] : name.Trim();
+            if (!Restaurant.BuyShop(_save, name)) return false;
+            var next = Missions.Next(_save);
+            var awards = Achievements.Check(_save);
+            var promos = Career.Promote(_save);
+            Keep();
+            Dress();
+            _sound.Play(Sfx.Fanfare);
+            if (next != null && next.task == Task.OwnShop) { CompleteJob(next); return true; }
+            var p = Sheet(name.ToUpperInvariant(), "The keys are yours.");
+            News(p, promos, awards);
+            p.foot.Add(("Main menu", Door));
+            Show(p);
+            return true;
+        }
+
+        public void ShowRecipes()
+        {
+            var p = Sheet("RECIPE BOOK", "What goes on each pizza. More open with promotions.");
+            foreach (var r in Recipes.All)
+            {
+                string what = r.toppings.Length == 0 ? "Sauce and mozzarella." : string.Join(", ", Array.ConvertAll(r.toppings, Menu.Name)) + ".";
+                if (r.sauce != SauceKind.Tomato) what = Menu.Name(r.sauce) + ". " + what;
+                if (r.cheese == Amount.Light) what += " Light cheese.";
+                bool open = r.rank <= _save.rank;
+                p.Add(r.name, open ? $"{what} From {Career.Money(Menu.PriceCents(PizzaSize.Small) + r.extraCents)}." : $"Opens at {Career.Ranks[r.rank].title}.", null, null, open);
+            }
+            p.foot.Add(("Back", MainMenu));
+            Show(p);
+        }
+
+        public void ShowAwards()
+        {
+            var p = Sheet("ACHIEVEMENTS", $"{_save.achievements.Count} of {Achievements.All.Length}");
+            foreach (var a in Achievements.All)
+            {
+                bool got = _save.achievements.Contains(a.id);
+                p.Add($"{(got ? "★ " : "")}{a.name}", $"{a.text} Reward {Career.Money(a.rewardCents)}.", null, null, got, got);
+            }
+            p.foot.Add(("Back", MainMenu));
+            Show(p);
+        }
+
+        public void ShowSettings()
+        {
+            var p = Sheet("SETTINGS");
+            p.Add("Sound", _save.muted ? "Muted" : "On", _save.muted ? "Unmute" : "Mute", () => { _save.muted = !_save.muted; ApplyVolume(); Keep(); ShowSettings(); });
+            p.Add("Volume", $"{Mathf.RoundToInt(_save.volume * 100)}%", "Change", () => { _save.volume = _save.volume >= 0.99f ? 0.2f : Mathf.Min(1f, _save.volume + 0.2f); ApplyVolume(); Keep(); ShowSettings(); });
+            p.Add("Start a new career", _sure ? "This erases your progress. The old save is kept as a backup file." : "Back to busboy.", _sure ? "Yes, erase" : "Reset", () =>
+            {
+                if (!_sure) { _sure = true; ShowSettings(); return; }
+                _sure = false;
+                NewCareer();
+            });
+            p.foot.Add(("Back", () => { _sure = false; MainMenu(); }));
+            Show(p);
+        }
+
+        public void NewCareer()
+        {
+            if (System.IO.File.Exists(_savePath)) System.IO.File.Copy(_savePath, _savePath + $".{DateTime.Now:yyyyMMdd-HHmmss}.old", true);
+            _save = new SaveData();
+            Keep();
+            ApplyVolume();
+            ApplyPerks();
+            Door();
+        }
+
+        // ---- what ownership and equipment look like ----
+        Transform _dress;
+
+        void Dress()
+        {
+            if (_dress) { _dress.gameObject.SetActive(false); Destroy(_dress.gameObject); }
+            _dress = new GameObject("dressing").transform;
+            _dress.SetParent(transform, false);
+            if (_save.Has("mixer"))
+            {
+                var enamel = Look.Plain(0x9a1c14, 0.75f, 0.2f);
+                var steel = Look.Plain(0xc4c7cc, 0.75f, 0.9f);
+                var at = new Vector3(0.70f, 0f, 0.20f);
+                Shapes.Box(_dress, enamel, at + new Vector3(0, 0.02f, 0), new Vector3(0.14f, 0.04f, 0.18f), 0.018f);
+                Shapes.Box(_dress, enamel, at + new Vector3(0, 0.11f, 0.055f), new Vector3(0.07f, 0.16f, 0.06f), 0.025f);
+                Shapes.Box(_dress, enamel, at + new Vector3(0, 0.20f, 0.01f), new Vector3(0.09f, 0.07f, 0.18f), 0.032f);
+                Shapes.Spawn("bowl", Shapes.Lathe(new[] { new Vector2(0.025f, 0f), new Vector2(0.05f, 0.03f), new Vector2(0.056f, 0.08f), new Vector2(0.052f, 0.082f), new Vector2(0.0001f, 0.02f) }, 32), steel, _dress, at + new Vector3(0, 0.042f, -0.035f));
+            }
+            if (!_save.ownsShop) return;
+            // the sign over the pass, to the right of the box stack
+            var board = Look.Plain(0x2a140c, 0.4f);
+            var mid = new Vector3(0.50f, 0.47f, 0.70f);
+            Shapes.Box(_dress, board, mid, new Vector3(0.56f, 0.13f, 0.02f), 0.008f);
+            var letters = new GameObject("name").transform;
+            letters.SetParent(_dress, false);
+            letters.localPosition = mid + Vector3.back * 0.014f;
+            Props.Print(letters, _save.shopName.ToUpperInvariant(), Vector3.zero, Mathf.Min(0.0105f, 0.11f / Mathf.Max(10, _save.shopName.Length)), new Color(0.98f, 0.82f, 0.45f));
+            if (_save.decor.Contains("neon"))
+            {
+                var tube = Look.Emit(new Color(1f, 0.16f, 0.12f), 2.6f);
+                foreach (int k in new[] { -1, 1 })
+                {
+                    Shapes.Box(_dress, tube, mid + new Vector3(0, k * 0.075f, -0.012f), new Vector3(0.59f, 0.008f, 0.008f), 0.003f);
+                    Shapes.Box(_dress, tube, mid + new Vector3(k * 0.29f, 0, -0.012f), new Vector3(0.008f, 0.158f, 0.008f), 0.003f);
+                }
+            }
+            if (_save.decor.Contains("wallCream") || _save.decor.Contains("wallBrick"))
+            {
+                bool cream = _save.decor.Contains("wallCream") && !_save.decor.Contains("wallBrick");
+                var wall = cream ? Look.Plain(0xd9c49a, 0.3f) : Look.Painted(512, (u, v) =>
+                {
+                    float row = v * 16f; int r = (int)row; float col = u * 8f + (r % 2) * 0.5f; int c = (int)col;
+                    if (row - r < 0.12f || col - c < 0.05f) return Look.Hex(0x9a8a72);
+                    return Color.Lerp(Look.Hex(0x6a2414), Look.Hex(0x9c4426), Look.Hash(c, r)) * (0.85f + Look.Fbm(u * 40f, v * 40f) * 0.3f);
+                }, (u, v) => Look.Fbm(u * 50f, v * 50f), 1.5f, 0.1f, 0f, new Vector2(0.9f, 1.2f));
+                foreach (float x in new[] { -1.12f, 1.16f }) Shapes.Box(_dress, wall, new Vector3(x, 0.55f, 1.118f), new Vector3(1.1f, 1.2f, 0.01f), 0.002f);
+            }
+        }
+    }
+}

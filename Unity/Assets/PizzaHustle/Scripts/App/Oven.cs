@@ -8,10 +8,18 @@ namespace PizzaHustle
     /// </summary>
     public class Oven
     {
-        public const float X = 4f, Floor = 0.33f, Front = 0.56f, PeelOut = 0.30f;
+        public const float X = 4f, Floor = 0.33f, Front = 0.56f, PeelOut = 0.30f, DeckStep = 0.215f;
         const float Wide = 0.98f, Deep = 0.46f, High = 0.17f, Table = 0.06f;
 
-        public static Vector3 Slot(int i) => new(X + (i == 0 ? -0.235f : 0.235f), Floor, Front + Deep * 0.5f);
+        public readonly int slots;
+        public readonly bool brick;
+        public bool Double => slots > 2;
+        public Vector3 Slot(int i) => new(X + (slots == 1 ? 0f : i % 2 == 0 ? -0.235f : 0.235f), Floor + (i >= 2 ? DeckStep : 0f), Front + Deep * 0.5f);
+        public void Destroy()
+        {
+            Object.Destroy(_root.gameObject);
+            Object.Destroy(peel.gameObject);
+        }
 
         public readonly Transform peel;
         public int Heat { get; private set; } = 1;
@@ -22,8 +30,10 @@ namespace PizzaHustle
         readonly Transform _root, _dial, _needle;
         Material _steel, _black, _chrome;
 
-        public Oven(Transform parent)
+        public Oven(Transform parent, int slotCount, bool brickFront)
         {
+            slots = slotCount; brick = brickFront;
+            float up = slotCount > 2 ? DeckStep : 0f;
             _root = new GameObject("oven station").transform;
             _root.SetParent(parent, false);
             _steel = Look.Scanned("steel", new Color(0.9f, 0.87f, 0.83f), 0.78f, new Vector2(1.7f, 1.7f), 1.3f);
@@ -47,23 +57,45 @@ namespace PizzaHustle
             }, (u, v) => Look.Fbm(u * 40f, v * 40f) + (Look.Hash((int)(u * 340), (int)(v * 340)) > 0.985f ? 0.8f : 0f), 1.5f, 0.2f);
 
             float half = Wide / 2, mid = Front + Deep / 2;
-            // the chamber
-            Box(stone, 0, -0.008f, mid, Wide, 0.016f, Deep);
-            Box(inside, 0, High / 2, Front + Deep + 0.01f, Wide + 0.04f, High, 0.02f);
-            Box(inside, 0, High + 0.008f, mid, Wide + 0.04f, 0.016f, Deep);
+            // the chambers: one, or two stacked
             var grille = Look.Emit(new Color(1f, 0.62f, 0.22f), 2.4f);
-            foreach (int s in new[] { -1, 1 })
+            for (int deck = 0; deck < (slotCount > 2 ? 2 : 1); deck++)
             {
-                Box(inside, s * (half + 0.012f), High / 2, mid, 0.024f, High, Deep);
-                // the lamp behind its bars, high in each side wall
-                Box(grille, s * (half - 0.002f), 0.115f, Front + 0.20f, 0.004f, 0.06f, 0.12f);
-                for (int i = -2; i <= 2; i++) Box(_black, s * (half - 0.006f), 0.115f + i * 0.013f, Front + 0.20f, 0.004f, 0.0035f, 0.13f);
-                Glow(new Vector3(s * (half - 0.09f), 0.12f, Front + 0.16f), 0.12f, 0.6f);
+                float y = deck * DeckStep;
+                Box(stone, 0, y - 0.008f, mid, Wide, 0.016f, Deep);
+                Box(inside, 0, y + High / 2, Front + Deep + 0.01f, Wide + 0.04f, High, 0.02f);
+                Box(inside, 0, y + High + 0.008f, mid, Wide + 0.04f, 0.016f, Deep);
+                foreach (int s in new[] { -1, 1 })
+                {
+                    Box(inside, s * (half + 0.012f), y + High / 2, mid, 0.024f, High, Deep);
+                    // the lamp behind its bars, high in each side wall
+                    Box(grille, s * (half - 0.002f), y + 0.115f, Front + 0.20f, 0.004f, 0.06f, 0.12f);
+                    for (int i = -2; i <= 2; i++) Box(_black, s * (half - 0.006f), y + 0.115f + i * 0.013f, Front + 0.20f, 0.004f, 0.0035f, 0.13f);
+                    Glow(new Vector3(s * (half - 0.09f), y + 0.12f, Front + 0.16f), 0.12f, 0.6f);
+                }
+                if (deck == 1) Box(_steel, 0, y - 0.026f, Front - 0.02f, Wide + 0.05f, 0.03f, 0.06f);
             }
             // hood with its vent slots
-            Box(_steel, 0.02f, High + 0.065f, mid - 0.01f, Wide + 0.20f, 0.10f, Deep + 0.04f);
-            Box(_black, 0, High + 0.012f, Front - 0.012f, Wide + 0.04f, 0.018f, 0.012f);
-            foreach (float x in new[] { -0.45f, -0.38f, 0.38f, 0.45f }) Box(_black, x, High + 0.035f, Front - 0.032f, 0.05f, 0.014f, 0.006f);
+            Box(_steel, 0.02f, up + High + 0.065f, mid - 0.01f, Wide + 0.20f, 0.10f, Deep + 0.04f);
+            Box(_black, 0, up + High + 0.012f, Front - 0.012f, Wide + 0.04f, 0.018f, 0.012f);
+            foreach (float x in new[] { -0.45f, -0.38f, 0.38f, 0.45f }) Box(_black, x, up + High + 0.035f, Front - 0.032f, 0.05f, 0.014f, 0.006f);
+            if (slotCount > 2)
+            {
+                Box(_steel, -half - 0.05f, 0.30f, Front, 0.06f, 0.20f, 0.04f);
+                Box(_steel, half + 0.075f, 0.30f, Front, 0.11f, 0.20f, 0.04f);
+            }
+            if (brickFront)
+            {
+                var face = Look.Painted(512, (u, v) =>
+                {
+                    float row = v * 14f; int r = (int)row; float col = u * 9f + (r % 2) * 0.5f; int c = (int)col;
+                    if (row - r < 0.12f || col - c < 0.06f) return Look.Hex(0xb8a88c);
+                    return Color.Lerp(Look.Hex(0x7a2c18), Look.Hex(0xb05432), Look.Hash(c, r)) * (0.85f + Look.Fbm(u * 40f, v * 40f) * 0.3f);
+                }, (u, v) => Look.Fbm(u * 60f, v * 60f), 1.5f, 0.15f, 0f, new Vector2(2.2f, 2.2f));
+                Box(face, 0.02f, up + High + 0.068f, Front - 0.036f, Wide + 0.22f, 0.11f, 0.012f);
+                Box(face, -half - 0.05f, -0.03f + up * 0.5f, Front - 0.026f, 0.064f, 0.56f + up, 0.012f);
+            }
+
             // side columns
             Box(_steel, -half - 0.05f, -0.05f, Front, 0.06f, 0.66f, 0.04f);
             Box(_steel, half + 0.075f, -0.05f, Front, 0.11f, 0.66f, 0.04f);
@@ -231,7 +263,7 @@ namespace PizzaHustle
         /// <summary>Held out in front of a slot, full size, ready to take a pizza.</summary>
         public void Hold(int slot, float y)
         {
-            peel.SetPositionAndRotation(new Vector3(Slot(slot).x, y, PeelOut), Quaternion.identity);
+            peel.SetPositionAndRotation(new Vector3(Slot(slot).x, y + (slot >= 2 ? DeckStep : 0f), PeelOut), Quaternion.identity);
             peel.localScale = Vector3.one;
         }
 

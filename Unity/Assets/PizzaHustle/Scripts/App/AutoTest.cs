@@ -1,10 +1,23 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Collections;
 using System.IO;
 using UnityEngine;
 
 namespace PizzaHustle
 {
-    /// <summary>Plays two orders with a pretend finger and saves pictures. Run with -autotest folder.</summary>
+    public partial class App
+    {
+        partial void TestFolder(ref string folder) => folder = AutoTest.Folder;
+
+        partial void StartHarness()
+        {
+            if (AutoTest.Folder == null) return;
+            AudioListener.volume = 0f;          // nobody has to hear a test run
+            gameObject.AddComponent<AutoTest>();
+        }
+    }
+
+    /// <summary>Plays the game with a pretend finger and saves pictures. Development builds only: -autotest folder.</summary>
     public class AutoTest : MonoBehaviour
     {
         public static string Folder
@@ -27,23 +40,56 @@ namespace PizzaHustle
             App.Finger = (false, Vector2.zero);
             Random.InitState(4);
             yield return new WaitForSeconds(1.5f);
-            yield return Shot("1_door");
+            yield return Shot("01_main_menu");
+            Check("a new career starts at busboy with nothing", _app.Save.rank == 0 && _app.Save.cents == 0 && _app.Save.done.Count == 0, "");
 
+            // chapter one: meet the manager, wipe, fold, learn the station
+            _app.Begin(Missions.All[0]);
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("02_meet_the_manager");
+            for (int i = 0; i < 4; i++) { Press(_app.Menus.Page.foot[0].act); yield return null; }
+            Check("meeting the manager completes", _app.Save.done.Contains("1-1"), "");
+
+            _app.StartChore(Missions.All[1]);
+            yield return new WaitForSeconds(1f);
+            yield return Shot("03_wiping");
+            for (int row = 0; row < 12 && _app.Stage == Stage.Chore; row++)
+            {
+                float z = -1.05f + row * 0.19f;
+                yield return Stroke(new Vector2(-1.85f, z), new Vector2(1.85f, z), 40);
+            }
+            yield return new WaitForSeconds(1.5f);
+            Check("wiping the table by dragging completes", _app.Save.done.Contains("1-2"), $"cleaned {_app.ChoreProgress}");
+
+            _app.StartChore(Missions.All[2]);
+            yield return new WaitForSeconds(0.8f);
+            _app.FoldNext(); _app.FoldNext();
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("04_folding");
+            Time.timeScale = 6f;
+            for (int i = 0; i < 600 && _app.Stage == Stage.Chore; i++) { _app.FoldNext(); yield return new WaitForSeconds(0.15f); }
+            Time.timeScale = 1f;
+            Check("folding eight boxes completes", _app.Save.done.Contains("1-3"), "");
+
+            _app.StartChore(Missions.All[3]);
+            yield return new WaitForSeconds(1f);
+            yield return Shot("05_learning_the_station");
+            for (int i = 0; i < 10 && _app.Stage == Stage.Chore && _app.ChoreProgress < 6; i++) { _app.PointAt(_app.Wanted); yield return null; }
+            yield return new WaitForSeconds(1.6f);
+            Check("learning the station completes", _app.Save.done.Contains("1-4"), "");
+
+            // the first cheese pizza, start to finish
+            _app.StartShift(Missions.All[4]);
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("06_briefing");
             _app.NewOrder();
             yield return new WaitForSeconds(1.5f);
-            yield return Shot("2_dough_choice");
+            yield return Shot("07_dough_choice");
             _app.Portion(PizzaSize.Medium);
             yield return new WaitForSeconds(0.3f);
-            yield return Shot("3_ball");
-
             float want = Menu.Radius(PizzaSize.Medium);
-            for (int i = 0; i < 90 && _app.Dough.Mean < want - 0.012f; i++)
-            {
-                float a = i * 2.4f, r = _app.Dough.Mean;
-                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                yield return Stroke(d * r * 0.55f, d * (r * 0.55f + 0.12f), 6);
-            }
-            yield return Shot("4_stretched");
+            yield return Stretch(want);
+            yield return Shot("08_stretched");
             Check("medium reached without a tear", Mathf.Abs(_app.Dough.Mean - want) < 0.05f && _app.Dough.pizza.tears == 0,
                 $"radius {_app.Dough.Mean:0.00} round {_app.Dough.pizza.roundness:0.00} tears {_app.Dough.pizza.tears}");
 
@@ -65,7 +111,7 @@ namespace PizzaHustle
                 yield return null;
             }
             yield return new WaitForSeconds(0.4f);
-            yield return Shot("5_sauced");
+            yield return Shot("09_sauced");
 
             _app.CheeseStage();
             _app.Dough.pizza.cheese.Measure(_app.Dough.Mean, out _, out float mean, out _, out _);
@@ -74,124 +120,131 @@ namespace PizzaHustle
                 float a = i * 0.11f, r = 0.05f + Mathf.PingPong(i * 0.006f, want * 0.62f);
                 App.Finger = (true, Screen(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r));
                 yield return null;
-                if (i == 60) yield return Shot("6_sprinkling");
                 _app.Dough.pizza.cheese.Measure(_app.Dough.Mean, out _, out mean, out _, out _);
             }
             App.Finger = (false, Vector2.zero);
             yield return new WaitForSeconds(0.6f);
-            yield return Shot("7_cheesed");
+            yield return Shot("10_cheesed");
 
             _app.OvenStage();
             yield return new WaitForSeconds(1.5f);
+            yield return Shot("11_on_peel_starter_oven");
+            Check("the starter oven has one space", _app.Stove.slots == 1, "");
             _app.SlideIn();
             while (_app.Busy) yield return null;
-            Time.timeScale = 6f;
-            while (_app.InOven(0).cooked < 25f) yield return null;
-            Time.timeScale = 1f;
-            _app.PullOut(0);
-            while (_app.Stage != Stage.Report) yield return null;
-            yield return new WaitForSeconds(1.2f);
-            yield return Shot("8_report");
-            foreach (var (part, percent, fix) in Quality.Prep(_app.Order, _app.Dough.pizza))
-                Check($"{part} scores well when made carefully", percent >= 70, $"{percent}% {fix}");
-
-            // a topped pizza, watched through the bake
-            _app.OrderIndex = 1;
-            _app.NewOrder();
-            _app.Portion(PizzaSize.Medium);
-            for (int i = 0; i < 90 && _app.Dough.Mean < want - 0.012f; i++)
-            {
-                float a = i * 2.4f, r = _app.Dough.Mean;
-                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                yield return Stroke(d * r * 0.55f, d * (r * 0.55f + 0.12f), 6);
-            }
-            _app.SauceStage();
-            Fill(_app.Dough.pizza.sauce, want);
-            _app.Dough.Paint(-1.2f, -1.2f, 1.2f, 1.2f);
-            _app.CheeseStage();
-            for (int i = 0; i < 330; i++)
-            {
-                float d = want * 0.8f * Mathf.Sqrt((i % 110 + 0.5f) / 110f), a = i * 2.39996f;
-                App.Finger = (true, Screen(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d));
-                yield return null;
-            }
-            App.Finger = (false, Vector2.zero);
+            yield return Until(0, 12f);
+            yield return Shot("12_baking_meter");
+            yield return Until(0, 25f);
+            yield return Shot("13_pull_now");
+            yield return Slice(8, "14_slicing");
+            Check("four strokes make eight slices", Quality.Slices(_app.Dough.pizza) == 8, $"{Quality.Slices(_app.Dough.pizza)}");
+            _app.BoxStage();
+            _app.Package(PizzaSize.Medium, false);
             yield return new WaitForSeconds(0.4f);
-            _app.ToppingStage();
-            int pieces = Mathf.RoundToInt(Menu.Pieces(Topping.Pepperoni) * want * want);
-            for (int i = 0; i < pieces; i++)
-            {
-                float d = want * 0.8f * Mathf.Sqrt((i + 0.5f) / pieces), a = i * 2.39996f;
-                App.Finger = (true, Screen(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d));
-                yield return null;
-                App.Finger = (false, Vector2.zero);
-                yield return null;
-            }
-            Check("tapping lays the pepperoni", _app.Dough.pizza.pieces.Count >= pieces - 2, $"{_app.Dough.pizza.pieces.Count} of {pieces}");
-            yield return Shot("11_toppings");
-            for (int k = 1; k < 5; k++)
-            {
-                _app.Pick((Topping)k);
-                for (int i = 0; i < 3; i++) _app.Lay(new Vector2(-0.3f + i * 0.28f, -0.45f + k * 0.18f));
-            }
-            yield return Shot("12_every_topping");
-            for (int i = 0; i < 12; i++) _app.Stove.Turn(1);
-            _app.OvenStage();
-            yield return new WaitForSeconds(1.8f);
-            yield return Shot("13_on_peel");
-            _app.SlideIn();
-            while (_app.Busy) yield return null;
-            yield return new WaitForSeconds(0.5f);
-            yield return Shot("14_in_oven");
-
-            // a second order is prepared while the first one bakes
-            _app.Resume();
-            _app.Portion(PizzaSize.Medium);
-            for (int i = 0; i < 90 && _app.Dough.Mean < want - 0.012f; i++)
-            {
-                float a = i * 2.4f, r = _app.Dough.Mean;
-                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                yield return Stroke(d * r * 0.55f, d * (r * 0.55f + 0.12f), 6);
-            }
-            _app.SauceStage();
-            Fill(_app.Dough.pizza.sauce, want);
-            _app.Dough.Paint(-1.2f, -1.2f, 1.2f, 1.2f);
-            _app.CheeseStage();
-            for (int i = 0; i < 200; i++)
-            {
-                float d = want * 0.8f * Mathf.Sqrt((i % 100 + 0.5f) / 100f), a = i * 2.39996f;
-                App.Finger = (true, Screen(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d));
-                yield return null;
-            }
-            App.Finger = (false, Vector2.zero);
+            _app.StickTicket();
             yield return new WaitForSeconds(0.3f);
-            yield return Shot("15_prep_while_baking");
-            Check("the first keeps baking during the second's prep", _app.InOven(0) != null && _app.InOven(0).cooked > 5f, $"{_app.InOven(0)?.cooked:0} s");
-            _app.OvenStage();
-            _app.SlideIn();
-            while (_app.Busy) yield return null;
-            Time.timeScale = 4f;
-            while (_app.InOven(0).cooked < 25f) yield return null;
-            Time.timeScale = 1f;
-            yield return new WaitForSeconds(0.3f);
-            yield return Shot("16_two_in_the_oven");
-            Check("two bake at once", _app.InOven(0) != null && _app.InOven(1) != null, "");
-            // tapping the pizza itself takes it out
-            App.Finger = (true, _app.Eye.WorldToScreenPoint(Oven.Slot(0) + Vector3.up * 0.02f));
-            yield return null;
-            App.Finger = (false, Vector2.zero);
-            yield return null;
+            yield return Shot("15_boxing");
+            _app.HandOver();
             while (_app.Stage != Stage.Report) yield return null;
             yield return new WaitForSeconds(0.6f);
-            yield return Shot("17_report");
+            yield return Shot("16_customer_report");
+            int score = _app.Running.Average;
+            Check("a carefully made pizza scores well", score >= 80, $"score {score}");
+            _app.ClockOut();
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("17_shift_results");
+            Check("the first pizza mission completes and pays", _app.Save.done.Contains("1-5") && _app.Save.cents > 0, $"{Career.Money(_app.Save.cents)} xp {_app.Save.xp}");
+
+            // the menus
+            _app.Door(); _app.ShowCareer(); yield return null; yield return Shot("18_career");
+            _app.ShowMissions(1); yield return null; yield return Shot("19_missions");
+            _app.ShowRecipes(); yield return null; yield return Shot("20_recipes");
+            _app.ShowAwards(); yield return null; yield return Shot("21_achievements");
+            _app.ShowSettings(); yield return null; yield return Shot("22_settings");
+
+            // shop, and the second oven space
+            _app.UseSave("career-dev.json");
+            _app.Save.cents = 2000000; _app.Save.rank = 4; _app.Save.orders = 20;
+            _app.ShowShop("Ovens"); yield return null;
+            yield return Shot("23_shop");
+            Check("buying needs rank", !_app.Buy("ovenBrick"), "");
+            Achievements.Check(_app.Save);          // pay those first, so the price can be seen
+            int before = _app.Save.cents;
+            Check("a second oven space can be bought", _app.Buy("oven2") && _app.Stove.slots == 2 && _app.Save.cents == before - 3500 + 1000, $"{Career.Money(before - _app.Save.cents)} after the $10 achievement");
+
+            // two pizzas at once, one with toppings on half
+            foreach (var m in Missions.All) if (m.chapter < 5) _app.Save.Complete(m.id, 2);
+            var half = Missions.All.Find(m => m.title == "Half and half");
+            _app.StartShift(half);
+            _app.NewOrder();
+            yield return new WaitForSeconds(1f);
+            _app.Portion(PizzaSize.Large);
+            yield return Stretch(1f);
+            yield return MakeTop(true);
+            yield return Shot("24_half_and_half");
+            _app.OvenStage();
+            yield return new WaitForSeconds(1.2f);
+            _app.SlideIn();
+            while (_app.Busy) yield return null;
+            _app.NewOrder();
+            yield return new WaitForSeconds(0.8f);
+            _app.Portion(PizzaSize.Medium);
+            yield return Stretch(want);
+            yield return MakeTop(false);
+            yield return Shot("25_prep_while_baking");
+            Check("the first keeps baking during the second's prep", _app.InOven(0) != null && _app.InOven(0).cooked > 3f, $"{_app.InOven(0)?.cooked:0.0} s");
+            _app.OvenStage();
+            yield return new WaitForSeconds(1f);
+            _app.SlideIn();
+            while (_app.Busy) yield return null;
+            yield return Until(0, 25f);
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("26_two_in_the_oven");
+            Check("two bake at once", _app.InOven(0) != null && _app.InOven(1) != null, "");
+            // tapping the pizza itself takes it out
+            App.Finger = (true, _app.Eye.WorldToScreenPoint(_app.Stove.Slot(0) + Vector3.up * 0.02f));
+            yield return null;
+            App.Finger = (false, Vector2.zero);
+            yield return null;
+            while (_app.Stage != Stage.Cut) yield return null;
             Check("tapping a pizza takes it out, the other stays", _app.InOven(0) == null && _app.InOven(1) != null, "");
-            _app.Dough.Cook(56f);
-            yield return new WaitForSeconds(0.2f);
-            yield return Shot("18_burnt");
-            _app.Resume();
+            _app.PullOut(1);
+            yield return new WaitForSeconds(0.3f);
+            Check("a second cannot come out onto a full board", _app.InOven(1) != null, "");
+            yield return Slice(_app.Order.slices, null);
+            _app.BoxStage();
+            _app.Package(_app.Order.size, _app.Order.dineIn);
+            if (_app.Order.sauceCup) _app.AddCup();
+            _app.StickTicket();
+            _app.HandOver();
+            while (_app.Stage != Stage.Report) yield return null;
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("27_half_report");
+            Check("the half-and-half is accepted", _app.Running.served == 1 && _app.Running.Average >= 75, $"score {_app.Running.Average}");
+
+            // leave the other one in until it burns
+            _app.ShowOven();
+            yield return Until(1, 54f);
+            yield return new WaitForSeconds(1f);
+            yield return Shot("28_burnt_in_the_oven");
+            _app.PullOut(1);
+            while (_app.Stage != Stage.Cut) yield return null;
+            yield return Slice(_app.Order.slices, null);
+            _app.BoxStage();
+            _app.Package(_app.Order.size, false);
+            _app.HandOver();
+            while (_app.Stage != Stage.Report) yield return null;
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("29_refused");
+            Check("a burnt pizza is refused", _app.Running.refused == 1 && _app.Running.burnt == 1, $"refused {_app.Running.refused}");
+            _app.ClockOut();
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("30_shift_with_a_refusal");
 
             // the pin makes a thin crust, and careless yanking tears
+            _app.StartShift(null);
             _app.NewOrder();
+            yield return new WaitForSeconds(0.5f);
             _app.Portion(PizzaSize.Small);
             _app.UsePin(true);
             for (int i = 0; i < 60 && _app.Dough.Mean < Menu.Radius(PizzaSize.Small) - 0.012f; i++)
@@ -200,20 +253,151 @@ namespace PizzaHustle
                 var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
                 yield return Stroke(-d * 0.3f, d * 0.3f, 10);
             }
-            App.Finger = (true, Screen(new Vector2(-0.2f, -0.1f))); yield return null;
-            App.Finger = (true, Screen(new Vector2(0.2f, 0.1f))); yield return null;
-            yield return Shot("9_rolled");
-            App.Finger = (false, Vector2.zero);
             Check("rolling makes thin crust", _app.Dough.pizza.crust == Crust.Thin, $"radius {_app.Dough.Mean:0.00}");
-
             _app.UsePin(false);
             for (int i = 0; i < 40; i++) yield return Stroke(new Vector2(0.3f, 0f), new Vector2(1.0f, 0f), 6);
             yield return new WaitForSeconds(0.2f);
-            yield return Shot("10_torn");
+            yield return Shot("31_torn");
             Check("yanking one side tears it", _app.Dough.pizza.tears > 0, $"tears {_app.Dough.pizza.tears}");
+            _app.Door();
+
+            // ownership, staff, decor and the big oven
+            _app.Save.rank = 8; _app.Save.cents = 2000000;
+            _app.ShowRestaurant(); yield return null; yield return Shot("32_lease");
+            Check("a restaurant can be bought and named", _app.BuyShop("Brick Peel Test") && _app.Save.ownsShop, "");
+            foreach (var d in Restaurant.Catalog) Restaurant.BuyDecor(_app.Save, d);
+            foreach (var who in Restaurant.People) Restaurant.Hire(_app.Save, who);
+            foreach (var u in Shop.All) _app.Buy(u.id);
+            _app.Keep();
+            _app.ShowRestaurant(); yield return null; yield return Shot("33_restaurant_books");
+            _app.Door();
+            _app.Menus.Close();
+            yield return new WaitForSeconds(1.2f);
+            yield return Shot("34_your_own_place");
+            Check("the sign carries the shop name", GameObject.Find("name") != null, "");
+            Check("all equipment can be owned", _app.Save.upgrades.Count == Shop.All.Count && _app.Stove.slots == 4, $"{_app.Save.upgrades.Count} of {Shop.All.Count}");
+
+            // the four-space oven
+            _app.StartShift(Missions.All.Find(m => m.title == "Packed house"));
+            for (int k = 0; k < 4; k++)
+            {
+                _app.NewOrder();
+                yield return new WaitForSeconds(0.4f);
+                _app.Portion(_app.Order.size);
+                _app.Dough.Fit(Menu.Radius(_app.Order.size));
+                yield return MakeTop(false);
+                _app.OvenStage();
+                yield return new WaitForSeconds(0.8f);
+                _app.SlideIn();
+                while (_app.Busy) yield return null;
+            }
+            yield return Until(0, 24f);
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("35_double_deck_full");
+            Check("four bake at once in the double deck", _app.InOven(3) != null, "");
+            float at = _app.InOven(3).cooked;
+            yield return Until(0, 30f);
+            Check("the conveyor stops a pizza at perfect", _app.InOven(0).cooked <= _app.InOven(0).Need + 0.5f, $"{_app.InOven(0).cooked:0.0} s");
+            _app.Door();
+
+            // the save survives a reload
+            int cents = _app.Save.cents, shifts = _app.Save.shifts;
+            _app.Keep();
+            _app.UseSave("career.json");
+            Check("the first career was not touched by the developer save", _app.Save.done.Count == 5 && !_app.Save.ownsShop, $"{_app.Save.done.Count} missions");
+            _app.UseSave("career-dev.json");
+            Check("reload keeps money, shifts, equipment and restaurant", _app.Save.cents == cents && _app.Save.shifts == shifts && _app.Save.ownsShop && _app.Save.shopName == "Brick Peel Test" && _app.Stove.slots == 4, Career.Money(cents));
 
             File.AppendAllText(Path.Combine(Folder, "report.txt"), $"done failed={_failed}\n");
             Application.Quit(_failed == 0 ? 0 : 1);
+        }
+
+        static void Press(System.Action a) => a();
+
+        IEnumerator Stretch(float want)
+        {
+            for (int i = 0; i < 120 && _app.Dough.Mean < want - 0.012f; i++)
+            {
+                float a = i * 2.4f, r = _app.Dough.Mean;
+                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                yield return Stroke(d * r * 0.55f, d * (r * 0.55f + 0.12f), 6);
+            }
+        }
+
+        // sauce and cheese laid straight in, then each topping the ticket asks for
+        IEnumerator MakeTop(bool tapAll)
+        {
+            var order = _app.Order;
+            float want = Menu.Radius(order.size);
+            _app.SauceStage();
+            _app.ChooseSauce(order.sauceKind);
+            Fill(_app.Dough.pizza.sauce, want);
+            _app.Dough.Paint(-1.2f, -1.2f, 1.2f, 1.2f);
+            _app.CheeseStage();
+            for (int i = 0; i < 200; i++)
+            {
+                float d = want * 0.8f * Mathf.Sqrt((i % 100 + 0.5f) / 100f), a = i * 2.39996f;
+                App.Finger = (true, Screen(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d));
+                yield return null;
+                _app.Dough.pizza.cheese.Measure(_app.Dough.Mean, out _, out float mean, out _, out _);
+                if (mean >= Menu.Depth(order.cheese)) break;
+            }
+            App.Finger = (false, Vector2.zero);
+            _app.ToppingStage();
+            foreach (Topping t in System.Enum.GetValues(typeof(Topping)))
+            {
+                int need = order.Need(t);
+                if (need == 0) continue;
+                _app.Pick(t);
+                bool left = order.toppings.Contains(t), right = order.otherHalf != null && order.otherHalf.Contains(t);
+                for (int i = 0; i < need; i++)
+                {
+                    float d = want * 0.78f * Mathf.Sqrt((i + 0.5f) / need), a = i * 2.39996f + (int)t;
+                    var p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+                    if (order.otherHalf != null && left != right) p.x = left ? -Mathf.Abs(p.x) - 0.03f : Mathf.Abs(p.x) + 0.03f;
+                    _app.Lay(p);
+                }
+            }
+            yield return new WaitForSeconds(0.3f);
+        }
+
+        IEnumerator Until(int slot, float seconds)
+        {
+            _app.ShowOven();
+            Time.timeScale = 6f;
+            while (_app.InOven(slot) != null && _app.InOven(slot).cooked < seconds)
+            {
+                // a conveyor stops short of what was asked for
+                if (_app.Perks.conveyor && _app.InOven(slot).cooked >= _app.InOven(slot).Need) break;
+                yield return null;
+            }
+            if (_app.Perks.conveyor) yield return new WaitForSeconds(2f);
+            Time.timeScale = 1f;
+        }
+
+        // takes the pizza out if it is still in, then cuts it through the middle
+        IEnumerator Slice(int slices, string shot)
+        {
+            if (_app.Stage != Stage.Cut)
+            {
+                _app.PullOut(0);
+                while (_app.Stage != Stage.Cut) yield return null;
+            }
+            yield return new WaitForSeconds(0.8f);
+            float r = _app.Dough.Mean;
+            for (int i = 0; i < slices / 2; i++)
+            {
+                float a = Mathf.PI * i / (slices / 2) + 0.05f;
+                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 1.05f;
+                if (i == 1 && shot != null)
+                {
+                    for (int f = 0; f <= 8; f++) { App.Finger = (true, Screen(Vector2.Lerp(-d, d, f / 10f))); yield return null; }
+                    yield return Shot(shot);
+                    App.Finger = (true, Screen(d)); yield return null;
+                    App.Finger = (false, Vector2.zero); yield return null;
+                }
+                else yield return Stroke(-d, d, 8);
+            }
         }
 
         static void Fill(Spread s, float radius)
@@ -255,3 +439,4 @@ namespace PizzaHustle
         }
     }
 }
+#endif

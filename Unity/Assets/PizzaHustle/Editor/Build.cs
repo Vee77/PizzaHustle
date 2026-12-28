@@ -127,13 +127,20 @@ namespace PizzaHustle.EditorTools
             return m;
         }
 
-        public static void Windows()
+        /// <summary>The build to play.</summary>
+        public static void Windows() => Make("../Builds/Windows/PizzaHustle.exe", BuildOptions.None);
+
+        /// <summary>Adds the developer test mode and the self-test.</summary>
+        public static void WindowsDev() => Make("../Builds/WindowsDev/PizzaHustle.exe", BuildOptions.Development);
+
+        static void Make(string path, BuildOptions options)
         {
             Setup();
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
-                locationPathName = "../Builds/Windows/PizzaHustle.exe",
+                locationPathName = path,
+                options = options,
                 target = BuildTarget.StandaloneWindows64
             });
             Debug.Log($"PHBUILD {report.summary.result} errors={report.summary.totalErrors}");
