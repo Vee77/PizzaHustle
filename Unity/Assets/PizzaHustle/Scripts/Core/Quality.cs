@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+
+namespace PizzaHustle
+{
+    public enum Rating { Poor, Acceptable, Good, Excellent, Perfect }
+
+    public class Score
+    {
+        public int total;                                  // 0-100
+        public Rating rating;
+        public readonly List<string> feedback = new();      // what to fix, worst first
+    }
+
+    /// <summary>Judges a finished pizza against its ticket. Small slips cost little.</summary>
+    public static class Quality
+    {
+        public static Score Judge(Order order, Pizza pizza, float seconds)
+        {
+            var parts = new List<(float weight, float value, string fix)>();
+            float want = Menu.Radius(order.size), r = pizza.radius;
+
+            parts.Add(Dough(order, pizza));
+
+            parts.Add(Layer(pizza.sauce, order.sauce, r, 12f, "sauce"));
+            parts.Add(Layer(pizza.cheese, order.cheese, r, 14f, "cheese"));
+
+            var (toppings, placing) = Toppings(order, pizza);
+            float accuracy = toppings.Item2;
+            parts.Add(toppings);
+            parts.Add(placing);
+            parts.Add(Bake(order, pizza));
+
+            parts.Add((8f, Slicing(order, pizza), "The slices were uneven or the wrong count."));
+
+            float box = !pizza.boxed ? 0f : 1f - (pizza.box != order.size ? 0.6f : 0f) - (order.sauceCup != pizza.sauceCup ? 0.4f : 0f) - (pizza.ticketOn ? 0f : 0.2f);
+            parts.Add((4f, box, !pizza.boxed ? "It never got boxed." : order.sauceCup && !pizza.sauceCup ? "You forgot the sauce cup." : "The packaging was wrong."));
+            parts.Add((4f, Near(MathF.Max(0f, seconds - order.parSeconds), 0f, 0f, order.parSeconds), "That took a while."));
+            parts.Add((0f, pizza.crust == order.crust ? 1f : 0f, "Wrong crust."));
+
+            float sum = 0f, weight = 0f;
+            foreach (var p in parts) { sum += p.weight * Math.Clamp(p.value, 0f, 1f); weight += p.weight; }
+            float total = sum / weight * 100f;
+
+            // a mistake the customer cannot overlook caps the score
+            if (pizza.crust != order.crust) total = MathF.Min(total - 8f, 80f);
+            if (pizza.bake < 8f || pizza.bake > 48f) total = MathF.Min(total, 40f);
+            if (accuracy < 0.75f) total = MathF.Min(total, 69f);
+
+            var score = new Score { total = Math.Clamp((int)MathF.Round(total), 0, 100) };
+            score.rating = score.total >= 95 ? Rating.Perfect : score.total >= 85 ? Rating.Excellent : score.total >= 70 ? Rating.Good : score.total >= 50 ? Rating.Acceptable : Rating.Poor;
+            // the zero-weight crust row still has to be able to speak up
+            parts.Sort((a, b) => Lost(b).CompareTo(Lost(a)));
+            foreach (var p in parts)
+                if (Lost(p) >= 2f && score.feedback.Count < 3) score.feedback.Add(p.fix);
+            return score;
+
+            static float Lost((float weight, float value, string fix) p) => (p.weight == 0f ? 8f : p.weight) * (1f - Math.Clamp(p.value, 0f, 1f));
+        }
+
+        /// <summary>Everything up to the oven door, for before there is slicing and boxing.</summary>
+        public static (string part, int percent, string fix)[] Prep(Order order, Pizza pizza)
+        {
+            var dough = Dough(order, pizza);
+            if (pizza.crust != order.crust) dough = (dough.Item1, dough.Item2 * 0.5f, order.crust == Crust.Thin ? "I asked for thin crust." : "I asked for hand tossed.");
+            var sauce = Layer(pizza.sauce, order.sauce, pizza.radius, 12f, "sauce");
+            var cheese = Layer(pizza.cheese, order.cheese, pizza.radius, 14f, "cheese");
+            var (kinds, placing) = Toppings(order, pizza);
+            var rows = new List<(string, int, string)> { Row("Dough", dough), Row("Sauce", sauce), Row("Cheese", cheese) };
+            if (order.toppings.Count > 0 || pizza.pieces.Count > 0)
+                rows.Add(Row("Toppings", (kinds.value < 0.92f || placing.value >= 0.92f) ? kinds : placing));
+            rows.Add(Row("Bake", Bake(order, pizza)));
+            return rows.ToArray();
+
+            static (string, int, string) Row(string name, (float weight, float value, string fix) p)
+            {
+                int percent = (int)MathF.Round(Math.Clamp(p.value, 0f, 1f) * 100f);
+                return (name, percent, percent >= 92 ? "Just right." : p.fix);
+            }
+        }
+
+        static (float, float, string) Dough(Order order, Pizza pizza)
+        {
+            float want = Menu.Radius(order.size), r = pizza.radius;
+            float value = Near(r, want, 0.04f, 0.25f) * Near(pizza.roundness, 1f, 0.05f, 0.35f) - 0.25f * pizza.tears;
+            return (14f, value, pizza.tears > 0 ? "The dough was torn." : r < want - 0.04f ? "The pizza was too small." : r > want + 0.04f ? "The pizza was too big." : "The dough was lopsided.");
+        }
+
+        static ((float weight, float value, string fix), (float weight, float value, string fix)) Toppings(Order order, Pizza pizza)
+        {
+            float want = Menu.Radius(order.size), r = pizza.radius;
+            // right toppings, in the right number, spread around
+            float accuracy = 1f, spread = 1f;
+            string wrong = "Topping amounts were off.";
+            foreach (Topping t in Enum.GetValues(typeof(Topping)))
+            {
+                var mine = pizza.pieces.FindAll(p => p.kind == t);
+                bool asked = order.toppings.Contains(t);
+                if (!asked)
+                {
+                    if (mine.Count > 0) { accuracy -= 0.5f; wrong = $"I didn't order {Name(t)}."; }
+                    continue;
+                }
+                int need = Math.Max(1, (int)MathF.Round(Menu.Pieces(t) * want * want));
+                if (mine.Count == 0) { accuracy -= 1f / order.toppings.Count; wrong = $"The {Name(t)} was missing."; continue; }
+                accuracy -= (1f - Near((float)mine.Count / need, 1f, 0.2f, 0.8f)) / order.toppings.Count;
+                spread = MathF.Min(spread, Balance(mine, r));
+            }
+            return ((18f, accuracy, wrong), (8f, spread, "The toppings were bunched on one side."));
+        }
+
+        static (float, float, string) Bake(Order order, Pizza pizza)
+        {
+            float bake = pizza.bake - Menu.BakeSeconds(order.doneness);
+            return (18f, Near(bake, 0f, 3f, 14f), bake < 0f ? (pizza.bake < 8f ? "It's raw!" : "It needed longer in the oven.") : (pizza.bake > 48f ? "It's burnt." : "It was overcooked."));
+        }
+
+        static (float, float, string) Layer(Spread layer, Amount amount, float radius, float weight, string name)
+        {
+            layer.Measure(radius, out float coverage, out float mean, out float evenness, out float spill);
+            if (amount == Amount.None) return (weight, mean < 0.05f ? 1f : 0f, $"I asked for no {name}.");
+            float depth = Menu.Depth(amount);
+            float cover = Near(coverage, 1f, 0.08f, 0.6f), much = Near(mean / depth, 1f, 0.18f, 0.7f), even = Math.Clamp(evenness / 0.8f, 0f, 1f);
+            float value = cover * 0.4f + much * 0.4f + even * 0.2f - MathF.Max(0f, spill - 0.05f) * 2f;
+            string fix = mean < 0.05f ? $"There was no {name}." : spill > 0.12f ? $"The {name} ran onto the crust."
+                : mean < depth * 0.82f ? $"Not enough {name}." : mean > depth * 1.18f ? $"Too much {name}." : $"The {name} was patchy.";
+            return (weight, value, fix);
+        }
+
+        /// <summary>1 when each quarter of the pizza holds its share of the pieces.</summary>
+        static float Balance(List<Piece> pieces, float radius)
+        {
+            var quarter = new int[4];
+            int off = 0;
+            foreach (var p in pieces)
+            {
+                if (p.x * p.x + p.y * p.y > radius * radius * 0.85f) off++;
+                quarter[(p.x >= 0f ? 1 : 0) + (p.y >= 0f ? 2 : 0)]++;
+            }
+            float miss = 0f;
+            foreach (int q in quarter) miss += MathF.Abs(q - pieces.Count / 4f);
+            return Math.Clamp(1.15f - miss / pieces.Count - (float)off / pieces.Count, 0f, 1f);
+        }
+
+        /// <summary>Finds the pieces the cuts really made by sampling the disc, then compares their sizes.</summary>
+        static float Slicing(Order order, Pizza pizza)
+        {
+            var areas = new Dictionary<long, int>();
+            int samples = 0;
+            for (int j = 0; j < Spread.Size; j++)
+                for (int i = 0; i < Spread.Size; i++)
+                {
+                    float x = Spread.Coord(i), y = Spread.Coord(j);
+                    if (x * x + y * y > pizza.radius * pizza.radius) continue;
+                    long key = 0;
+                    foreach (var c in pizza.cuts) key = key * 2 + (c.nx * x + c.ny * y > c.offset ? 1 : 0);
+                    areas.TryGetValue(key, out int n);
+                    areas[key] = n + 1;
+                    samples++;
+                }
+            int made = 0;
+            foreach (int a in areas.Values)
+                if (a > samples * 0.015f) made++;                 // slivers don't count as a slice
+            float count = made == order.slices ? 1f : MathF.Max(0f, 1f - MathF.Abs(made - order.slices) / 3f);
+            if (order.cut == CutStyle.Squares) return count;     // square cuts are uneven by nature
+            float share = (float)samples / Math.Max(1, made), miss = 0f;
+            foreach (int a in areas.Values)
+                if (a > samples * 0.015f) miss += MathF.Abs(a - share) / share;
+            return count * Near(made == 0 ? 1f : miss / made, 0f, 0.1f, 0.6f);
+        }
+
+        /// <summary>1 within the tolerance of the target, falling to 0 at the far limit.</summary>
+        static float Near(float value, float target, float tolerance, float limit)
+        {
+            float d = MathF.Abs(value - target);
+            return d <= tolerance ? 1f : Math.Clamp(1f - (d - tolerance) / (limit - tolerance), 0f, 1f);
+        }
+
+        static string Name(Topping t) => t == Topping.GreenPepper ? "green pepper" : t.ToString().ToLowerInvariant();
+    }
+}
