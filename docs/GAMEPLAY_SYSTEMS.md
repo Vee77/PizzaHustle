@@ -31,4 +31,4 @@ Code lives in `Unity/Assets/PizzaHustle/Scripts`. `Core` never touches scenes or
 `test.ps1` runs rule tests, builds the development player and plays it. `-Core` rules only, `-NoBuild` replay, `-Release` the player's build, `-Campaign` plays all missions through the kitchen (about half an hour at most).
 
 ## Reused from Fade District (copied, never edited there)
-Code-synthesised sound, scripted build and self-test, cloud-Mac TestFlight pipeline (iphone.ps1 + ci/ios.yml).
+Code-synthesised sound, scripted build and self-test. The cloud-Mac TestFlight pipeline is iphone.ps1 + ci/ios.yml (bundle id com.pizzahustle.career, iPhone only); needs a GitHub remote with APPLE_KEY, APPLE_KEY_ID and APPLE_ISSUER_ID secrets.

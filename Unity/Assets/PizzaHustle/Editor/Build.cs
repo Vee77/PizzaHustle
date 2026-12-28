@@ -135,6 +135,24 @@ namespace PizzaHustle.EditorTools
         /// <summary>Adds the developer test mode and the self-test.</summary>
         public static void WindowsDev() => Make("../Builds/WindowsDev/PizzaHustle.exe", BuildOptions.Development);
 
+        /// <summary>The Xcode project a Mac compiles for TestFlight. No developer mode in it.</summary>
+        public static void IOS()
+        {
+            Setup();
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.pizzahustle.career");
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneOnly;     // no iPad listing or screenshots yet
+            PlayerSettings.bundleVersion = "1.0";
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "../Builds/iOS",
+                target = BuildTarget.iOS
+            });
+            Debug.Log($"PHBUILD {report.summary.result} errors={report.summary.totalErrors}");
+            EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
         static void Make(string path, BuildOptions options)
         {
             Setup();
