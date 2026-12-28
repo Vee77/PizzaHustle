@@ -288,7 +288,8 @@ namespace PizzaHustle
             _hud.Stage("", "");
             _sound.Play(served.mood <= Mood.Satisfied ? Sfx.Register : Sfx.Bad);
             if (served.score.rating == Rating.Perfect) _sound.Play(Sfx.Good);
-            var next = _current != null ? ("Back to prep", (System.Action)(() => { ClearFinishing(); Resume(); }))
+            var next = _rack.Count > 0 ? ("Slice the next one", (System.Action)(() => { ClearFinishing(); Resume(); }))
+                : _current != null ? ("Back to prep", () => { ClearFinishing(); Resume(); })
                 : _shift.Next() != null ? ("Next order", () => { ClearFinishing(); NewOrder(); })
                 : Baking ? ("To the oven", () => { ClearFinishing(); ShowOven(); })
                 : ("Clock out", ClockOut);

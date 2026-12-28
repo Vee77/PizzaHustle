@@ -29,7 +29,7 @@ Controls are the same everywhere: tap and drag (mouse here, finger on a phone). 
 
 ## Fully working (exercised by the automated play-through or rule tests)
 
-* **Whole order:** ticket, dough choice, stretching (hands or rolling pin, tearing), sauce (tomato, BBQ, buffalo), cheese, 11 toppings, half-and-half, oven, slicing (wedges or squares), box or serving tray, sauce cup, ticket slip, hand over.
+* **Whole order:** ticket, dough choice, stretching (hands or rolling pin, tearing), sauce (tomato, BBQ, buffalo), cheese, 11 toppings, half-and-half, oven, resting rack for pizzas that finish while the board is busy, slicing (wedges or squares), box or serving tray, sauce cup, ticket slip, hand over.
 * **Scoring:** dough size and shape, crust, sauce, cheese, toppings and their spread (including the correct half), bake, slice count and evenness, box, time, special instructions.
 * **Customers:** Delighted, Satisfied, Disappointed, Angry, Refused, with their own lines and drawn faces; tips; patience clocks and walkouts; beginners (chapters 1-2) are never refused.
 * **Oven:** 1, 2 or 4 spaces with independent timers, heat dial, moving cooking meter (raw, baking, perfect, burnt), "PULL NOW" chime, overcook and burn warnings, browning, melting, steam turning to smoke, cooking continues while you prep.
@@ -58,9 +58,10 @@ More locations as places you can visit, a dining room, catering as its own mode,
 
 * Rule tests (`test.ps1 -Core`), all pass: perfect and faulty pizzas, 300 random orders are all achievable, all 57 missions completed in a simulated perfect career, a second imperfect career, purchases, walkouts, challenges, save round trip, version-1 save, damaged save.
 * Self-played game in the development build, all checks pass, at phone shape (1688x780) and iPad shape (1040x780): new career, menu and kitchen buttons really clickable, wipe, fold, station, first mission, two-pizza half-and-half shift, burnt and refused, thin crust, tearing, lease and naming, all equipment, four in the double deck, conveyor, save reload.
-* Release build starts and runs for 25 seconds with no errors.
+* **Whole-campaign play-through** (`test.ps1 -Campaign`): all 57 missions played in order through the real kitchen and the real report buttons, all pass with no errors. The test player stretches dough and spreads sauce and cheese by shortcut and cuts perfectly, so this proves there are no dead ends, not that the difficulty is right.
+* Release build starts and runs for 20 seconds with no errors.
 
-**Not tested:** a person playing it; sound by ear (muted in tests); any iPhone or touch screen; performance on a phone; most campaign missions on screen (they were completed by code, not by hand).
+**Not tested:** a person playing it; sound by ear (muted in tests); any iPhone or touch screen; performance on a phone.
 
 ## Known issues and things to judge
 

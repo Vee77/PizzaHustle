@@ -39,6 +39,7 @@ namespace PizzaHustle
             Directory.CreateDirectory(Folder);
             App.Finger = (false, Vector2.zero);
             Random.InitState(4);
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-campaign") >= 0) { yield return Campaign(); yield break; }
             yield return new WaitForSeconds(1.5f);
             yield return Shot("01_main_menu");
             Check("the menu buttons can really be clicked", Click("Start"), "campaign Start");
@@ -220,9 +221,13 @@ namespace PizzaHustle
             yield return null;
             while (_app.Stage != Stage.Cut) yield return null;
             Check("tapping a pizza takes it out, the other stays", _app.InOven(0) == null && _app.InOven(1) != null, "");
+            _app.ShowOven();
             _app.PullOut(1);
-            yield return new WaitForSeconds(0.3f);
-            Check("a second cannot come out onto a full board", _app.InOven(1) != null, "");
+            while (_app.Resting == 0) yield return null;
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("26b_resting");
+            Check("a second can come out and rest while the board is busy", _app.InOven(1) == null && _app.Resting == 1, "");
+            _app.Resume();
             yield return Slice(_app.Order.slices, null);
             _app.BoxStage();
             _app.Package(_app.Order.size, _app.Order.dineIn);
@@ -235,12 +240,12 @@ namespace PizzaHustle
             Check("the half-and-half is accepted", _app.Running.served == 1 && _app.Running.Average >= 75, $"score {_app.Running.Average}");
 
             // leave the other one in until it burns
-            _app.ShowOven();
-            yield return Until(1, 54f);
-            yield return new WaitForSeconds(1f);
-            yield return Shot("28_burnt_in_the_oven");
-            _app.PullOut(1);
-            while (_app.Stage != Stage.Cut) yield return null;
+            _app.Resume();
+            yield return new WaitForSeconds(0.5f);
+            Check("the rested pizza is next on the board", _app.Stage == Stage.Cut && _app.Resting == 0, _app.Stage.ToString());
+            _app.Dough.Cook(56f);
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("28_burnt_on_the_board");
             yield return Slice(_app.Order.slices, null);
             _app.BoxStage();
             _app.Package(_app.Order.size, false);
@@ -322,6 +327,193 @@ namespace PizzaHustle
 
             File.AppendAllText(Path.Combine(Folder, "report.txt"), $"done failed={_failed}\n");
             Application.Quit(_failed == 0 ? 0 : 1);
+        }
+
+        /// <summary>Every mission in order, through the real kitchen and the real buttons. Looks for dead ends.</summary>
+        IEnumerator Campaign()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            yield return new WaitForSecondsRealtime(1.5f);
+            foreach (var m in Missions.All)
+            {
+                float begun = Time.realtimeSinceStartup;
+                Time.timeScale = 1f;
+                if (m.task == Task.Buy || m.task == Task.OwnShop) _app.Save.cents = System.Math.Max(_app.Save.cents, 500000);
+                if (m.task == Task.Talk)
+                {
+                    _app.Begin(m);
+                    for (int i = 0; i < 6 && !_app.Save.done.Contains(m.id); i++) { _app.Menus.Page.foot[0].act(); yield return null; }
+                }
+                else if (m.task == Task.Wipe)
+                {
+                    _app.StartChore(m);
+                    yield return new WaitForSeconds(0.8f);
+                    for (int row = 0; row < 14 && _app.Stage == Stage.Chore; row++)
+                    {
+                        float z = -1.05f + (row % 12) * 0.19f;
+                        yield return Stroke(new Vector2(-1.85f, z), new Vector2(1.85f, z), 40);
+                    }
+                    yield return new WaitForSeconds(1.5f);
+                }
+                else if (m.task == Task.Fold || m.task == Task.Stock)
+                {
+                    _app.StartChore(m);
+                    Time.timeScale = 6f;
+                    for (int i = 0; i < 900 && _app.Stage == Stage.Chore; i++)
+                    {
+                        if (m.task == Task.Fold) _app.FoldNext();
+                        else if (_app.ChoreProgress < m.target) _app.PointAt(_app.Wanted);
+                        yield return new WaitForSeconds(0.1f);
+                    }
+                }
+                else if (m.task == Task.Buy)
+                {
+                    foreach (var u in Shop.All) if (_app.Save.upgrades.Count < m.target) _app.Buy(u.id);
+                    _app.Begin(m);
+                }
+                else if (m.task == Task.OwnShop)
+                {
+                    if (!_app.Save.ownsShop) _app.BuyShop("Soak Test Pies");
+                    if (!_app.Save.done.Contains(m.id)) _app.Begin(m);
+                }
+                else yield return PlayShift(m);
+                Time.timeScale = 1f;
+                bool done = _app.Save.done.Contains(m.id);
+                Check($"{m.id} {m.title}", done, $"{Time.realtimeSinceStartup - begun:0} s, {Career.Ranks[_app.Save.rank].title}, {Career.Money(_app.Save.cents)}, ovens {_app.Stove.slots}");
+                if (!done) _app.Save.Complete(m.id, 1);          // carry on to find the rest
+                _app.Door();
+                // shop between shifts, as a player would
+                foreach (var u in Shop.All) if (u.cents < _app.Save.cents / 5) _app.Buy(u.id);
+                _app.Menus.Close();
+                yield return null;
+            }
+            File.AppendAllText(Path.Combine(Folder, "report.txt"), $"done failed={_failed}\n");
+            Application.Quit(_failed == 0 ? 0 : 1);
+        }
+
+        IEnumerator PlayShift(Mission m)
+        {
+            _app.StartShift(m);
+            yield return new WaitForSeconds(0.3f);
+            Click("Start");
+            yield return new WaitForSeconds(0.3f);
+            float limit = Time.realtimeSinceStartup + 240f;
+            while (_app.Running != null && Time.realtimeSinceStartup < limit)
+            {
+                int inside = 0, ready = -1;
+                for (int i = 0; i < 4; i++)
+                    if (_app.InOven(i) != null) { inside++; if (ready < 0 || _app.InOven(i).cooked > _app.InOven(ready).cooked) ready = i; }
+                if (_app.Stage == Stage.Cut) { yield return FinishOne(m, limit); continue; }
+                if (_app.Stage == Stage.Portion && inside < _app.Stove.slots)
+                {
+                    _app.Portion(_app.Order.size);
+                    _app.Dough.Fit(Menu.Radius(_app.Order.size));
+                    if (_app.Order.crust == Crust.Thin) _app.Dough.pizza.crust = Crust.Thin;
+                    yield return QuickTop();
+                    _app.OvenStage();
+                    yield return new WaitForSeconds(0.4f);
+                    Time.timeScale = 4f;
+                    _app.SlideIn();
+                    while (_app.Busy) yield return null;
+                    Time.timeScale = 1f;
+                    // another ticket while this one bakes, if there is room for it
+                    if (inside + 1 < _app.Stove.slots && _app.Running.Next() != null) { _app.NewOrder(); yield return null; }
+                    continue;
+                }
+                if (ready < 0) { Check($"  {m.title}: nothing to do", false, _app.Stage.ToString()); break; }
+                var pie = _app.InOven(ready);
+                _app.ShowOven();
+                Time.timeScale = 8f;
+                while (pie.cooked < pie.Need - 0.6f && Time.realtimeSinceStartup < limit) yield return null;
+                Time.timeScale = 3f;
+                _app.PullOut(ready);
+                while (_app.Stage != Stage.Cut && Time.realtimeSinceStartup < limit) yield return null;
+                Time.timeScale = 1f;
+                yield return FinishOne(m, limit);
+            }
+            if (_app.Running != null) Check($"  {m.title}: the shift ends", false, _app.Stage.ToString());
+        }
+
+        IEnumerator FinishOne(Mission m, float limit)
+        {
+                Time.timeScale = 1f;
+                // anything else that is done comes out to rest while this one is finished
+                for (int i = 0; i < 4; i++)
+                    if (_app.InOven(i) != null && _app.InOven(i).cooked >= _app.InOven(i).Need - 3f)
+                    {
+                        _app.ShowOven();
+                        int before = _app.Resting;
+                        _app.PullOut(i);
+                        while (_app.Resting == before && Time.realtimeSinceStartup < limit) yield return null;
+                        _app.Resume();
+                    }
+                CutAll();
+                _app.BoxStage();
+                _app.Package(_app.Order.size, _app.Order.dineIn);
+                if (_app.Order.sauceCup) _app.AddCup();
+                _app.StickTicket();
+                yield return new WaitForSeconds(0.2f);
+                Time.timeScale = 4f;
+                _app.HandOver();
+                while (_app.Stage != Stage.Report && Time.realtimeSinceStartup < limit) yield return null;
+                Time.timeScale = 1f;
+                yield return new WaitForSeconds(0.3f);
+                if (!(Click("Slice the next one") || Click("Next order") || Click("To the oven") || Click("Back to prep") || Click("Clock out")))
+                {
+                    Check($"  {m.title}: a way on from the report", false, "no button could be clicked");
+                    yield break;
+                }
+                yield return new WaitForSeconds(0.3f);
+        }
+
+        IEnumerator QuickTop()
+        {
+            var order = _app.Order;
+            float want = Menu.Radius(order.size);
+            _app.SauceStage();
+            _app.ChooseSauce(order.sauceKind);
+            if (order.sauce != Amount.None) Fill(_app.Dough.pizza.sauce, want, Menu.Depth(order.sauce));
+            _app.Dough.Paint(-1.2f, -1.2f, 1.2f, 1.2f);
+            _app.CheeseStage();
+            if (order.cheese != Amount.None) Fill(_app.Dough.pizza.cheese, want, Menu.Depth(order.cheese));
+            _app.ToppingStage();
+            foreach (Topping t in System.Enum.GetValues(typeof(Topping)))
+            {
+                int need = order.Need(t);
+                if (need == 0) continue;
+                _app.Pick(t);
+                bool left = order.toppings.Contains(t), right = order.otherHalf != null && order.otherHalf.Contains(t);
+                for (int i = 0; i < need; i++)
+                {
+                    float d = want * 0.78f * Mathf.Sqrt((i + 0.5f) / need), a = i * 2.39996f + (int)t;
+                    var p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+                    if (order.otherHalf != null && left != right) p.x = left ? -Mathf.Abs(p.x) - 0.03f : Mathf.Abs(p.x) + 0.03f;
+                    _app.Lay(p);
+                }
+            }
+            yield return null;
+        }
+
+        void CutAll()
+        {
+            float r = _app.Dough.Mean;
+            if (_app.Order.cut == CutStyle.Squares)
+            {
+                foreach (float o in new[] { -r / 3f, r / 3f })
+                {
+                    _app.AddCut(new Vector2(-r * 1.05f, o), new Vector2(r * 1.05f, o));
+                    _app.AddCut(new Vector2(o, -r * 1.05f), new Vector2(o, r * 1.05f));
+                }
+                return;
+            }
+            int n = _app.Order.slices / 2;
+            for (int i = 0; i < n; i++)
+            {
+                float a = Mathf.PI * i / n + 0.05f;
+                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 1.05f;
+                _app.AddCut(-d, d);
+            }
         }
 
         static void Press(System.Action a) => a();
@@ -433,13 +625,13 @@ namespace PizzaHustle
             }
         }
 
-        static void Fill(Spread s, float radius)
+        static void Fill(Spread s, float radius, float depth = 1f)
         {
             for (int j = 0; j < Spread.Size; j++)
                 for (int i = 0; i < Spread.Size; i++)
                 {
                     float x = Spread.Coord(i), y = Spread.Coord(j);
-                    if (x * x + y * y < radius * radius * 0.76f) s.depth[j * Spread.Size + i] = 1f;
+                    if (x * x + y * y < radius * radius * 0.76f) s.depth[j * Spread.Size + i] = depth;
                 }
         }
 

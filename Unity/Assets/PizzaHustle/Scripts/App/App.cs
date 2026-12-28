@@ -26,6 +26,8 @@ namespace PizzaHustle
         Pie _current;               // being prepared, or waiting on the peel
         Pie _shown;                 // out of the oven, being checked
         readonly Pie[] _slots = new Pie[4];
+        readonly List<Pie> _rack = new();          // baked, waiting for the board
+        public int Resting => _rack.Count;
         Shift _shift;
         Perks _perks;
         SaveData _save;
@@ -237,6 +239,8 @@ namespace PizzaHustle
             Drop(ref _shown);
             Drop(ref _current);
             for (int i = 0; i < 4; i++) Drop(ref _slots[i]);
+            foreach (var pie in _rack) pie.Throw();
+            _rack.Clear();
             _loaded = -1;
             _oven.Rest();
             EndChore();
@@ -285,6 +289,7 @@ namespace PizzaHustle
             if (_shift == null) { StartShift(null); _screens.Close(); }
             if (_shown != null && _shown.served) Drop(ref _shown);
             if (_current != null) { Resume(); return; }
+            if (_shown == null && _rack.Count > 0) { FromRack(); return; }
             var ticket = _shift.Next();
             if (ticket == null)
             {
@@ -317,6 +322,7 @@ namespace PizzaHustle
             _hud.Face(null);
             if (_shown != null && _shown.served) Drop(ref _shown);
             if (_shown != null) { FinishStage(); return; }
+            if (_rack.Count > 0) { FromRack(); return; }
             if (_current == null) { NewOrder(); return; }
             _current.dough.body.SetActive(_current.step != Stage.Portion);
             if (_current.step == Stage.Portion) PortionStage();
@@ -563,6 +569,7 @@ namespace PizzaHustle
             bool full = _current != null && _current.step == Stage.Oven;
             _hud.Stage("Bake your pizza", full ? "The oven is full. Tap a pizza to take it out." : "Tap a pizza to remove it when ready.");
             if (_shown != null) _hud.Buttons(("Back to the board", Resume));
+            else if (_rack.Count > 0) _hud.Buttons(("Slice the next one", Resume));
             else if (full) _hud.Buttons();
             else if (_current != null) _hud.Buttons(("Back to prep", Resume));
             else if (_shift?.Next() != null) _hud.Buttons(("Next order", NewOrder));
@@ -609,8 +616,23 @@ namespace PizzaHustle
         public void PullOut(int slot)
         {
             if (_moving || _slots[slot] == null) return;
-            if (_shown != null && !_shown.served) { _hud.Hint("Finish the pizza on the board first."); _sound.Play(Sfx.Bad); return; }
             StartCoroutine(Take(slot));
+        }
+
+        // out of the oven while the board is busy: it sits on the steel beside the oven, done cooking
+        void Rest_(Pie pie)
+        {
+            _rack.Add(pie);
+            pie.At.localScale = Vector3.one * 0.55f;
+            pie.At.position = new Vector3(Oven.X - 0.32f + (_rack.Count - 1) % 3 * 0.05f, _oven.peel.position.y + 0.004f + (_rack.Count - 1) * 0.02f, 0.34f);
+        }
+
+        void FromRack()
+        {
+            _shown = _rack[0];
+            _rack.RemoveAt(0);
+            _shown.At.localScale = Vector3.one;
+            CutStage();
         }
 
         System.Collections.IEnumerator Take(int slot)
@@ -618,7 +640,8 @@ namespace PizzaHustle
             _moving = true;
             _hud.Buttons();
             var pie = _slots[slot];
-            Drop(ref _shown);
+            if (_shown != null && _shown.served) Drop(ref _shown);
+            bool busy = _shown != null;
             if (_current != null) _current.dough.body.SetActive(false);       // set the waiting one aside
             _loaded = -1;
             _oven.Hold(slot, Oven.Floor - 0.001f);
@@ -635,9 +658,16 @@ namespace PizzaHustle
             pie.Repaint();
             yield return new WaitForSeconds(0.8f);
             _oven.Rest();
+            _moving = false;
+            if (busy)
+            {
+                Rest_(pie);
+                _hud.Hint($"The {pie.Name.ToLowerInvariant()} is resting. Finish the one on the board.");
+                ShowOven();
+                yield break;
+            }
             pie.At.position = new Vector3(0f, Kitchen.BoardTop, 0f);
             _shown = pie;
-            _moving = false;
             CutStage();
         }
 
