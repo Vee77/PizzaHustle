@@ -7,7 +7,34 @@ namespace PizzaHustle.EditorTools
     {
         void OnPreprocessTexture()
         {
+            if (assetPath.Contains("Resources/UI/"))
+            {
+                // menu art: whole pixels, its own shape, clean edges when shrunk
+                var u = (TextureImporter)assetImporter;
+                u.textureType = TextureImporterType.Default;
+                u.sRGBTexture = true;
+                u.alphaSource = TextureImporterAlphaSource.FromInput;
+                u.alphaIsTransparency = true;
+                u.npotScale = TextureImporterNPOTScale.None;
+                u.mipmapEnabled = true;
+                u.mipMapBias = -0.4f;
+                u.wrapMode = assetPath.EndsWith("checker.png") ? UnityEngine.TextureWrapMode.Repeat : UnityEngine.TextureWrapMode.Clamp;
+                u.maxTextureSize = 4096;
+                u.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             if (!assetPath.Contains("Resources/Textures")) return;
+            if (assetPath.Contains("Textures/Surfaces"))
+            {
+                var w = (TextureImporter)assetImporter;
+                w.sRGBTexture = true;
+                w.mipmapEnabled = true;
+                w.anisoLevel = 8;
+                w.wrapMode = assetPath.EndsWith("boxlid.png") ? UnityEngine.TextureWrapMode.Clamp : UnityEngine.TextureWrapMode.Repeat;
+                w.maxTextureSize = 1024;
+                w.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             var t = (TextureImporter)assetImporter;
             if (assetPath.Contains("Textures/Food"))
             {
@@ -18,7 +45,7 @@ namespace PizzaHustle.EditorTools
                 t.isReadable = surface;
                 t.mipmapEnabled = !surface;
                 t.wrapMode = surface ? UnityEngine.TextureWrapMode.Mirror : UnityEngine.TextureWrapMode.Clamp;
-                t.maxTextureSize = surface ? 1024 : 256;
+                t.maxTextureSize = surface || assetPath.EndsWith("_strip.png") ? 1024 : 256;
                 t.textureCompression = surface ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
                 return;
             }

@@ -86,7 +86,7 @@ namespace PizzaHustle
             }
             if (brickFront)
             {
-                var face = Look.Painted(512, (u, v) =>
+                var face = Look.Photograph("brick", 0.15f, new Vector2(4.5f, 4.5f)) ?? Look.Painted(512, (u, v) =>
                 {
                     float row = v * 14f; int r = (int)row; float col = u * 9f + (r % 2) * 0.5f; int c = (int)col;
                     if (row - r < 0.12f || col - c < 0.06f) return Look.Hex(0xb8a88c);

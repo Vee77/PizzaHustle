@@ -28,7 +28,6 @@ namespace PizzaHustle
             Counter();
             Half(false);
             _hud.Card(null);
-            _hud.Face(null);
             _hud.Strip();
             _hud.Size("");
             _hud.Ticket(_shown.order.Ticket());
@@ -174,7 +173,8 @@ namespace PizzaHustle
                 _lid.SetParent(_box, false);
                 _lid.localPosition = new Vector3(0f, 0.026f, half);
                 Shapes.Box(_lid, _cardboard, new Vector3(0, 0, -half), new Vector3(half * 2f, 0.003f, half * 2f), 0.001f);
-                string name = _save.ownsShop && _save.decor.Contains("boxes") ? _save.shopName.ToUpperInvariant() : "HOT PIZZA";
+                LidPrint(half);
+                string name = _save.ownsShop && _save.decor.Contains("boxes") ? _save.shopName.ToUpperInvariant() : "";
                 var print = new GameObject("print").transform;
                 print.SetParent(_lid, false);
                 print.localPosition = new Vector3(0, -0.0022f, -half);      // the underside shows while the lid stands open
@@ -184,6 +184,20 @@ namespace PizzaHustle
             }
             _sound.Play(Sfx.Cardboard);
             BoxButtons();
+        }
+
+        // the printed face of the lid, seen once it is shut: the far side of the picture at the far side of the box
+        void LidPrint(float half)
+        {
+            var ink = Look.Photograph("boxlid", 0.08f, Vector2.one);
+            if (!ink) return;
+            float r = half - 0.001f;
+            var v = new List<Vector3> { new(-r, 0, -r), new(r, 0, -r), new(r, 0, r), new(-r, 0, r) };
+            var n = new List<Vector3> { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            var uv = new List<Vector2> { new(0, 0), new(1, 0), new(1, 1), new(0, 1) };
+            var quad = Shapes.Make(v, n, uv, new List<int> { 0, 2, 1, 0, 3, 2 });
+            quad.RecalculateTangents();
+            Shapes.Spawn("lid print", quad, ink, _lid, new Vector3(0, 0.0019f, -half));
         }
 
         void Unpack()
@@ -274,16 +288,16 @@ namespace PizzaHustle
             Keep();
             Stage = Stage.Report;
             var o = pie.order;
-            var text = new System.Text.StringBuilder($"ORDER #{o.number} · {o.customer}\n\"{served.line}\"\n{served.mood.ToString().ToUpperInvariant()}\n\n");
-            var rows = served.score.rows;
-            for (int i = 0; i < rows.Count; i += 2)
-                text.Append($"{rows[i].part,-8}{rows[i].percent,4}%   ").Append(i + 1 < rows.Count ? $"{rows[i + 1].part,-8}{rows[i + 1].percent,4}%" : "               ").Append('\n');
-            text.Append($"\nSCORE {served.score.total}  {served.score.rating.ToString().ToUpperInvariant()}\n");
-            foreach (var f in served.score.feedback) text.Append(f).Append('\n');
-            text.Append(served.mood == Mood.Refused ? "\nRefused: no sale." : $"\nSale {Career.Money(served.price)}   Tip {Career.Money(served.tip)}   +{served.xp} XP");
-            foreach (var a in earned) text.Append($"\n★ {a.name}  +{Career.Money(a.rewardCents)}");
-            _hud.Card(text.ToString());
-            _hud.Face(Portraits.Face(o.customer, served.mood));
+            var slip = new Hud.Slip
+            {
+                name = o.customer, order = $"Order #{o.number}", line = served.line, mood = served.mood.ToString().ToUpperInvariant(),
+                face = Portraits.Face(o.customer, served.mood), score = served.score.total, grade = served.score.rating.ToString().ToUpperInvariant(),
+                feedback = served.score.feedback.Count > 0 ? served.score.feedback[0] : "",
+                refused = served.mood == Mood.Refused,
+                sale = Career.Money(served.price), tip = Career.Money(served.tip), xp = served.xp,
+            };
+            foreach (var row in served.score.rows) slip.rows.Add((row.part, row.percent));
+            foreach (var a in earned) slip.bonuses.Add($"★ {a.name}  +{Career.Money(a.rewardCents)}");
             _hud.Size("");
             _hud.Stage("", "");
             _sound.Play(served.mood <= Mood.Satisfied ? Sfx.Register : Sfx.Bad);
@@ -293,7 +307,8 @@ namespace PizzaHustle
                 : _shift.Next() != null ? ("Next order", () => { ClearFinishing(); NewOrder(); })
                 : Baking ? ("To the oven", () => { ClearFinishing(); ShowOven(); })
                 : ("Clock out", ClockOut);
-            _hud.Buttons(next);
+            _hud.Buttons();
+            _hud.Card(slip, next.Item1, next.Item2);
         }
 
         void ClearFinishing()

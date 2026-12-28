@@ -12,25 +12,25 @@ namespace PizzaHustle
     {
         public static Font TypeFont { get; private set; }
         public static Font TitleFont { get; private set; }
-        public static Sprite PlaqueSprite => _plaque;
         readonly Canvas _canvas;
-        static Sprite _plaque, _paper;
+        static Sprite _plaque;
         public static readonly Color Maroon = Look.Hex(0x561512);
         public static readonly Color Red = Look.Hex(0x8e1b1b), Cream = Look.Hex(0xf2e6cc), Charcoal = Look.Hex(0x222224), Gold = Look.Hex(0xb8913d), Kraft = Look.Hex(0xa77b4f);
 
         readonly RectTransform _safe, _buttons;
         readonly Font _type, _title;
         readonly RectTransform _paperRect;
-        readonly GameObject _ticket, _card, _hintBar, _banner;
-        readonly Text _ticketText, _hint, _stage, _cardText, _size, _number;
+        readonly GameObject _ticket, _hintBar, _banner;
+        GameObject _card;
+        readonly Text _ticketText, _hint, _stage, _size, _number;
         readonly List<(RectTransform box, Text text, Vector3 at, int tray)> _labels = new();
         RectTransform _labelRoot;
         readonly List<GameObject> _made = new();
 
         public Hud()
         {
-            _type = Font.CreateDynamicFontFromOSFont(new[] { "Courier New", "Courier" }, 24);
-            _title = Font.CreateDynamicFontFromOSFont(new[] { "Georgia", "Times New Roman" }, 30);
+            _type = Art.Bold;
+            _title = Art.Bold;
             var events = new GameObject("events").AddComponent<EventSystem>();
             events.gameObject.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
 
@@ -50,53 +50,33 @@ namespace PizzaHustle
             _safe.offsetMin = _safe.offsetMax = Vector2.zero;
 
             _plaque = Plaque(Maroon);
-            _paper = Paper();
-            var paper = Place(Panel(_safe, "ticket", Color.white), new Vector2(0, 1), new Vector2(20, -28), new Vector2(322, 228));
-            paper.sprite = _paper;
+            var paper = Art.Piece(_safe, "ticket").At(new Vector2(0, 1), 20, -28, 322, 228);
+            paper.raycastTarget = true;
             _ticket = paper.gameObject;
             _paperRect = paper.rectTransform;
             var shade = _ticket.AddComponent<Shadow>();
             shade.effectColor = new Color(0, 0, 0, 0.5f);
             shade.effectDistance = new Vector2(5, -6);
-            var steel = Look.Hex(0x9a9ca0);
-            Place(Panel(paper.transform, "clip", steel), new Vector2(0.5f, 1), new Vector2(0, 14), new Vector2(120, 34)).gameObject.AddComponent<Outline>().effectColor = Charcoal;
-            Place(Panel(paper.transform, "clip ring", Look.Hex(0xc9cbce)), new Vector2(0.5f, 1), new Vector2(0, 26), new Vector2(34, 22)).gameObject.AddComponent<Outline>().effectColor = Charcoal;
-            _number = Label(paper.transform, _type, 30, Red, TextAnchor.UpperLeft);
-            _number.fontStyle = FontStyle.Bold;
-            Place(_number, new Vector2(0, 1), new Vector2(24, -26), new Vector2(320, 42));
-            Place(Panel(paper.transform, "rule", Red), new Vector2(0.5f, 1), new Vector2(0, -66), new Vector2(276, 3));
-            _ticketText = Label(paper.transform, _type, 21, Charcoal, TextAnchor.UpperLeft);
-            _ticketText.fontStyle = FontStyle.Bold;
-            _ticketText.lineSpacing = 1.12f;
-            Stretch(_ticketText.rectTransform, 24, 8);
-            _ticketText.rectTransform.offsetMax = new Vector2(-8, -76);
+            Art.Checker(paper.transform).At(new Vector2(0.5f, 1), 0, -8, 296, 14);
+            Art.Picture(paper.transform, Art.Get("ticket_clip")).At(new Vector2(0.5f, 1), 0, 28, 112, 72);
+            _number = Art.Words(paper.transform, Art.Sign, 29, Art.Red, TextAnchor.UpperLeft, "").At(new Vector2(0, 1), 24, -30, 290, 44);
+            Art.Flat(paper.transform, Art.Red).At(new Vector2(0.5f, 1), 0, -76, 276, 3);
+            _ticketText = Art.Words(paper.transform, Art.Bold, 23, Art.Ink, TextAnchor.UpperLeft, "").In(24, 8, 12, 84);
 
-            var bar = Banner("hint", new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(780, 48));
+            var bar = Art.Piece(_safe, "hint_bar").At(new Vector2(0.5f, 0), 0, 10, 780, 58);
             _hintBar = bar.gameObject;
-            _hint = Label(bar.transform, _title, 22, Cream, TextAnchor.MiddleCenter);
-            Stretch(_hint.rectTransform, 30, 4);
-            _hint.resizeTextForBestFit = true; _hint.resizeTextMinSize = 15; _hint.resizeTextMaxSize = 22;
+            Art.Checker(bar.transform).At(new Vector2(0, 0.5f), 14, 0, 40, 16);
+            Art.Checker(bar.transform).At(new Vector2(1, 0.5f), -14, 0, 40, 16);
+            _hint = Art.Words(bar.transform, Art.Bold, 24, Art.Ink, TextAnchor.MiddleCenter, "").In(62, 4, 62, 4).Fit(17);
 
-            _banner = Banner("banner", new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(560, 66)).gameObject;
-            foreach (int s in new[] { -1, 1 })
-                Place(Panel(_banner.transform, "flourish", Gold), new Vector2(0.5f, 0.5f), new Vector2(s * 325, 0), new Vector2(86, 3));
-            _stage = Label(_safe, _title, 36, Cream, TextAnchor.MiddleCenter);
-            Place(_stage, new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(700, 46));
+            _banner = Art.Piece(_safe, "title_bar").At(new Vector2(0.5f, 1), 0, -6, 560, 76).gameObject;
+            _stage = Art.Words(_safe, Art.Sign, 36, Art.Cream, TextAnchor.MiddleCenter, "").At(new Vector2(0.5f, 1), 0, -14, 500, 48);
             _stage.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2, -2);
-            _size = Label(_safe, _title, 25, Look.Hex(0xf0c868), TextAnchor.MiddleCenter);
-            Place(_size, new Vector2(0.5f, 1), new Vector2(0, -64), new Vector2(700, 34));
+            _size = Art.Words(_safe, Art.Bold, 25, Art.Gold, TextAnchor.MiddleCenter, "").At(new Vector2(0.5f, 1), 0, -62, 500, 32);
+            _size.Fit(18);
             _size.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2, -2);
 
-            _buttons = Place(Panel(_safe, "buttons", Color.clear), new Vector2(1, 0), new Vector2(-18, 18), new Vector2(260, 500)).rectTransform;
-
-            var card = Place(Panel(_safe, "card", Cream), new Vector2(1, 1), new Vector2(-18, -18), new Vector2(500, 640));
-            _card = card.gameObject;
-            _cardText = Label(card.transform, _type, 25, Charcoal, TextAnchor.UpperCenter);
-            _cardText.fontStyle = FontStyle.Bold;
-            Stretch(_cardText.rectTransform, 18, 22);
-            _cardText.resizeTextForBestFit = true; _cardText.resizeTextMinSize = 14; _cardText.resizeTextMaxSize = 23;
-            _cardText.verticalOverflow = VerticalWrapMode.Truncate;
-            _card.SetActive(false);
+            _buttons = Art.Node("buttons", _safe).At(new Vector2(1, 0), -18, 18, 290, 500);
         }
 
         public enum Tone { Baking, Ready, Spoiled }
@@ -155,10 +135,10 @@ namespace PizzaHustle
                 m.perfect = Zone(track.transform, 0x45b02c, 22, 29);
                 m.over = Zone(track.transform, 0x8a3a12, 29, 48);
                 Zone(track.transform, 0x140c0a, 48, MeterSeconds);
-                var marker = Zone(track.transform, 0xffffff, 0, 0);
-                marker.sizeDelta = new Vector2(6, 26);
-                marker.gameObject.AddComponent<Outline>().effectColor = Charcoal;
-                m.marker = marker;
+                Art.Piece(track.transform, "meter_frame").In(-7, -7, -7, -7);
+                var marker = Art.Picture(track.transform, Art.Get("meter_marker")).At(new Vector2(0, 0.5f), 0, 0, 16, 32);
+                marker.rectTransform.pivot = new Vector2(0, 0.5f);
+                m.marker = marker.rectTransform;
                 string[] names = { "RAW", "BAKING", "PERFECT", "BURNT" };
                 float[] at = { -118, -58, 14, 118 };
                 for (int k = 0; k < 4; k++)
@@ -177,7 +157,7 @@ namespace PizzaHustle
             Span(m.baking, 8, low);
             Span(m.perfect, low, high);
             Span(m.over, high, 48);
-            m.marker.anchoredPosition = new Vector2(Mathf.Clamp01(seconds / MeterSeconds) * MeterWide - 3, 0);
+            m.marker.anchoredPosition = new Vector2(Mathf.Clamp01(seconds / MeterSeconds) * MeterWide - 8, 0);
         }
 
         // ---- the ticket rail, the picker strip, the pause button ----
@@ -195,9 +175,10 @@ namespace PizzaHustle
             if (_queue == null)
             {
                 if (words == null) return;
-                var back = Banner("queue", new Vector2(1, 1), new Vector2(-18, -6), new Vector2(330, 60));
+                var back = Art.Piece(_safe, "button_secondary", "queue").At(new Vector2(1, 1), -18, -6, 330, 72);
                 _queue = back.gameObject;
-                _queueText = Label(_queue.transform, _title, 17, Cream, TextAnchor.UpperCenter);
+                _queueText = Label(_queue.transform, _title, 19, Cream, TextAnchor.UpperCenter);
+                _queueText.lineSpacing = 0.85f;
                 Stretch(_queueText.rectTransform, 8, 6);
                 var track = Place(Panel(_queue.transform, "track", Look.Hex(0x2a1a14)), new Vector2(0.5f, 0), new Vector2(0, 7), new Vector2(280, 8));
                 track.raycastTarget = false;
@@ -219,17 +200,18 @@ namespace PizzaHustle
         {
             foreach (var g in _strip) UnityEngine.Object.Destroy(g);
             _strip.Clear();
-            float wide = list.Length > 8 ? 100 : 140;
+            // a long row sits narrower and left of centre, clear of the buttons even on a notched phone
+            float wide = list.Length > 8 ? 86 : 140, shift = list.Length > 8 ? -70 : 0;
             for (int i = 0; i < list.Length; i++)
             {
                 var (label, on, act) = list[i];
-                var b = Place(Panel(_safe, "choice", on ? Look.Hex(0xf6d77e) : Look.Hex(0xe4dcc8)), new Vector2(0.5f, 0), new Vector2((i - (list.Length - 1) * 0.5f) * (wide + 6), 68), new Vector2(wide, 52));
+                var b = Art.Piece(_safe, on ? "tab_on" : "tab_off", label).At(new Vector2(0.5f, 0), shift + (i - (list.Length - 1) * 0.5f) * (wide + 6), 76, wide, 64);
+                b.raycastTarget = true;
                 b.gameObject.AddComponent<Button>().onClick.AddListener(() => act());
-                b.gameObject.AddComponent<Outline>().effectColor = Charcoal;
-                var text = Label(b.transform, _title, list.Length > 8 ? 16 : 20, Charcoal, TextAnchor.MiddleCenter);
-                text.fontStyle = FontStyle.Bold;
+                var text = Label(b.transform, _title, list.Length > 8 ? 19 : 23, on ? Art.Cream : Art.Red, TextAnchor.MiddleCenter);
                 Stretch(text.rectTransform, 4, 2);
                 text.text = label;
+                text.Fit(15);
                 _strip.Add(b.gameObject);
             }
         }
@@ -239,31 +221,12 @@ namespace PizzaHustle
             if (_pause == null)
             {
                 if (!show) return;
-                var b = Banner("pause", new Vector2(0, 1), new Vector2(356, -28), new Vector2(64, 60));
-                b.raycastTarget = true;
+                var b = Art.Piece(_safe, "button_secondary", "II").At(new Vector2(0, 1), 356, -20, 88, 88);
+                Art.Click(b, act);
                 _pause = b.gameObject;
-                _pause.AddComponent<Button>().onClick.AddListener(() => act());
-                var text = Label(b.transform, _title, 26, Cream, TextAnchor.MiddleCenter);
-                text.fontStyle = FontStyle.Bold;
-                Stretch(text.rectTransform, 0, 0);
-                text.text = "II";
+                Art.Picture(b.transform, Art.Icon(Art.Pause), Art.Cream).At(Vector2.one * 0.5f, 0, 0, 46, 46);
             }
             _pause.SetActive(show);
-        }
-
-        Image _face;
-        /// <summary>The customer's face at the top of the report card.</summary>
-        public void Face(Sprite face)
-        {
-            if (_face == null)
-            {
-                if (face == null) return;
-                _face = Place(Panel(_card.transform, "face", Color.white), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(128, 128));
-                _face.raycastTarget = false;
-            }
-            _face.gameObject.SetActive(face != null);
-            _face.sprite = face;
-            _cardText.rectTransform.offsetMax = new Vector2(-18, face == null ? -22 : -142);
         }
 
         /// <summary>The reminder at the counter that something is baking. Tap it to go and look.</summary>
@@ -322,7 +285,7 @@ namespace PizzaHustle
         }
 
         // the dark strip is only as deep as the words on it
-        void Fit() => ((RectTransform)_banner.transform).sizeDelta = new Vector2(540, _size.text.Length > 0 ? 100 : 66);
+        void Fit() => ((RectTransform)_banner.transform).sizeDelta = new Vector2(560, _size.text.Length > 0 ? 98 : 72);
 
         public void Ticket(string text)
         {
@@ -331,14 +294,77 @@ namespace PizzaHustle
             _number.text = line < 0 ? "" : text.Substring(0, line);
             _ticketText.text = line < 0 ? "" : text.Substring(line + 1);
             Canvas.ForceUpdateCanvases();
-            _paperRect.sizeDelta = new Vector2(322, Mathf.Max(228, _ticketText.preferredHeight + 96));
+            _paperRect.sizeDelta = new Vector2(322, Mathf.Max(228, _ticketText.preferredHeight + 112));
             _ticketBottom = 28 + _paperRect.sizeDelta.y;
         }
 
-        public void Card(string text)
+        /// <summary>Everything the customer report shows.</summary>
+        public class Slip
         {
-            _card.SetActive(text != null);
-            _cardText.text = text ?? "";
+            public string name, order, line, mood, grade, feedback, sale, tip;
+            public Sprite face;
+            public int score, xp;
+            public bool refused;
+            public readonly List<(string part, int percent)> rows = new();
+            public readonly List<string> bonuses = new();
+        }
+
+        /// <summary>The receipt on its clipboard: face and words on the left, marks on the right, the money along the foot.</summary>
+        public void Card(Slip s, string button = null, Action act = null)
+        {
+            if (_card) UnityEngine.Object.Destroy(_card);
+            _card = null;
+            if (s == null) return;
+            var mid = Vector2.one * 0.5f;
+            _card = Art.Node("report", _safe).In().gameObject;
+            var dim = Art.Flat(_card.transform, new Color(0.07f, 0.045f, 0.035f, 0.82f)).In(-200, -200, -200, -200);
+            dim.raycastTarget = true;
+            var card = Art.Piece(_card.transform, "report_card").At(mid, 0, -6, 1220, 710);
+            card.raycastTarget = true;
+            var on = card.transform;
+            var top = new Vector2(0.5f, 1);
+            Art.Checker(on).At(top, 0, -18, 1120, 16);
+            Art.Checker(on).At(new Vector2(0.5f, 0), 0, 16, 1120, 16);
+            Art.Picture(on, Art.Get("ticket_clip")).At(top, 0, 34, 150, 112);
+            var topLeft = new Vector2(0, 1);
+
+            // who
+            var ring = Art.Picture(on, Art.Disc, Art.Red).At(topLeft, 70, -52, 270, 270);
+            var disc = Art.Picture(ring.transform, Art.Disc, Look.Hex(0xe9c9a0)).In(7, 7, 7, 7);
+            disc.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            Art.Picture(disc.transform, s.face).In();
+            Art.Words(on, Art.Sign, 42, Art.Red, TextAnchor.UpperCenter, s.name).At(topLeft, 30, -330, 350, 56).Fit(24);
+            Art.Words(on, Art.Bold, 24, Art.Ink, TextAnchor.UpperCenter, s.order + "  •  " + s.mood).At(topLeft, 30, -386, 350, 32).Fit(18);
+            Art.Words(on, Art.Body, 27, Art.Ink, TextAnchor.UpperCenter, "“" + s.line + "”").At(topLeft, 44, -426, 322, 120).Fit(20);
+            Art.Flat(on, Art.Red).At(topLeft, 408, -56, 3, 486);
+
+            // marks
+            Art.Words(on, Art.Sign, 46, Art.Red, TextAnchor.UpperLeft, "Customer report").At(topLeft, 448, -44, 700, 64);
+            float y = -112;
+            foreach (var (part, percent) in s.rows)
+            {
+                Art.Words(on, Art.Bold, 28, Art.Ink, TextAnchor.UpperLeft, part).At(topLeft, 448, y, 200, 36);
+                var dots = Art.Words(on, Art.Body, 24, Art.Faded, TextAnchor.UpperLeft, new string('.', 60)).At(topLeft, 650, y - 3, 400, 32);
+                dots.verticalOverflow = VerticalWrapMode.Truncate;
+                Art.Words(on, Art.Bold, 28, Art.Ink, TextAnchor.UpperRight, percent + "%").At(topLeft, 1062, y, 100, 36);
+                y -= 38;
+            }
+            Art.Words(on, Art.Body, 26, Art.Red, TextAnchor.UpperLeft, s.feedback).At(topLeft, 448, -424, 714, 36).Fit(20);
+            Art.Words(on, Art.Sign, 46, Art.Red, TextAnchor.MiddleLeft, "Score " + s.score).At(topLeft, 448, -466, 330, 80);
+            var stamp = Art.Piece(on, "stamp_frame").At(topLeft, 800, -468, 340, 82);
+            Art.Words(stamp.transform, Art.Sign, 36, Look.Hex(0x8a5a14), TextAnchor.MiddleCenter, s.grade).In(14, 6, 14, 6).Fit(22);
+            stamp.rectTransform.localRotation = Quaternion.Euler(0, 0, 3f);
+
+            // money
+            Art.Flat(on, Art.Red).At(top, 0, -562, 1140, 3);
+            var foot = new Vector2(0, 0);
+            if (s.refused) Art.Words(on, Art.Sign, 34, Art.Red, TextAnchor.MiddleLeft, "Refused: no sale").At(foot, 56, 60, 500, 70);
+            else
+            {
+                Art.Words(on, Art.Bold, 30, Art.Ink, TextAnchor.MiddleLeft, $"Sale {s.sale}     Tip {s.tip}     +{s.xp} XP").At(foot, 56, s.bonuses.Count > 0 ? 88 : 60, 760, 48).Fit(22);
+                Art.Words(on, Art.Bold, 22, Art.Red, TextAnchor.UpperLeft, string.Join("     ", s.bonuses)).At(foot, 56, 44, 760, 40).Fit(18);
+            }
+            if (button != null) Art.Button(on, button, "button_primary", act, 32).At(new Vector2(1, 0), -48, 40, 320, 92);
         }
 
         /// <summary>Replaces the buttons. The first is nearest the thumb; the last is the way forward, in red.</summary>
@@ -350,24 +376,10 @@ namespace PizzaHustle
             {
                 var (label, act) = list[i];
                 bool forward = i == list.Length - 1;
-                var b = Place(Panel(_buttons, label, forward ? Color.white : new Color(0.42f, 0.5f, 0.55f)), new Vector2(1, 0), new Vector2(0, (list.Length - 1 - i) * 84), new Vector2(260, 74));
-                b.sprite = _plaque;
-                b.type = Image.Type.Sliced;
-                b.gameObject.AddComponent<Button>().onClick.AddListener(() => act());
-                var text = Label(b.transform, _title, 27, Cream, TextAnchor.MiddleCenter);
-                Stretch(text.rectTransform, 6, 4);
-                text.text = label;
+                int icon = label == "Undo cut" ? Art.Undo : label == "Box it" ? Art.BoxIt : -1;
+                var b = Art.Button(_buttons, label, forward ? "button_primary" : "button_secondary", act, 30, icon).At(new Vector2(1, 0), 0, (list.Length - 1 - i) * 96, 290, 90);
                 _made.Add(b.gameObject);
             }
-        }
-
-        Image Banner(string name, Vector2 anchor, Vector2 at, Vector2 size)
-        {
-            var i = Place(Panel(_safe, name, Color.white), anchor, at, size);
-            i.sprite = _plaque;
-            i.type = Image.Type.Sliced;
-            i.raycastTarget = false;
-            return i;
         }
 
         /// <summary>A maroon sign with rounded corners and a double gold line.</summary>
@@ -386,25 +398,6 @@ namespace PizzaHustle
                 }
             t.Apply();
             return Sprite.Create(t, new Rect(0, 0, n, n), Vector2.one * 0.5f, 100f, 0, SpriteMeshType.FullRect, Vector4.one * 20f);
-        }
-
-        /// <summary>A worn kitchen slip.</summary>
-        static Sprite Paper()
-        {
-            const int w = 360, h = 260;
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    float edge = Mathf.Min(x, y, w - 1 - x, h - 1 - y);
-                    var c = Color.Lerp(Look.Hex(0xf4e7c8), Look.Hex(0xe4cfa3), Mathf.Clamp01(Look.Fbm(x * 0.02f, y * 0.02f) * 1.6f - 0.6f));
-                    c = Color.Lerp(Look.Hex(0xc9a771), c, Mathf.Clamp01(edge / 22f + (Look.Noise(x * 0.1f, y * 0.1f) - 0.5f)));
-                    if (Look.Hash(x, y) > 0.992f) c *= 0.86f;
-                    c.a = edge + Look.Noise(x * 0.25f, y * 0.25f) * 3f > 1.6f ? 1f : 0f;
-                    t.SetPixel(x, y, c);
-                }
-            t.Apply();
-            return Sprite.Create(t, new Rect(0, 0, w, h), Vector2.one * 0.5f);
         }
 
         /// <summary>The little engraved plates under the pans and trays. They sit beneath everything else on screen.</summary>

@@ -39,7 +39,9 @@ namespace PizzaHustle
                 var kind = (Topping)i;
                 _material[i] = Skinned(kind, false);
                 _raw[i] = _material[i].GetTexture("_BaseMap");
-                var photo = Resources.Load<Texture2D>("Textures/Food/" + kind.ToString().ToLowerInvariant());
+                // the curved pieces wear a straight strip bent along them
+                string file = kind.ToString().ToLowerInvariant() + (kind == Topping.Onion || kind == Topping.GreenPepper ? "_strip" : "");
+                var photo = Resources.Load<Texture2D>("Textures/Food/" + file);
                 _baked[i] = photo ? photo : Skinned(kind, true).GetTexture("_BaseMap");
             }
         }

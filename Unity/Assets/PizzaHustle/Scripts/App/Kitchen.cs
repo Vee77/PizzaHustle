@@ -209,7 +209,7 @@ namespace PizzaHustle
         }
 
         /// <summary>Glossy red subway tile. The box UVs are in metres, so the tiling is per metre.</summary>
-        public static Material RedTile(Vector2 tiling) => Look.Painted(1024, (u, v) =>
+        public static Material RedTile(Vector2 tiling) => Look.Photograph("tile_red", 0.72f, tiling * 2f) ?? Look.Painted(1024, (u, v) =>
         {
             float row = v * 12f; int r = (int)row;
             float col = u * 8f + (r % 2) * 0.5f; int c = (int)col;

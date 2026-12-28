@@ -251,7 +251,6 @@ namespace PizzaHustle
         {
             _hud.Ticket(null);
             _hud.Card(null);
-            _hud.Face(null);
             _hud.Size("");
             _hud.Stage("", "");
             _hud.Strip();
@@ -319,7 +318,6 @@ namespace PizzaHustle
         public void Resume()
         {
             _hud.Card(null);
-            _hud.Face(null);
             if (_shown != null && _shown.served) Drop(ref _shown);
             if (_shown != null) { FinishStage(); return; }
             if (_rack.Count > 0) { FromRack(); return; }
@@ -341,7 +339,6 @@ namespace PizzaHustle
             _current.step = stage;
             Counter();
             _hud.Card(null);
-            _hud.Face(null);
             _hud.Strip();
             Half(false);
             if (_shown != null) _shown.dough.body.SetActive(false);
@@ -529,7 +526,6 @@ namespace PizzaHustle
             if (_oven.Double) Look_(new Vector3(Oven.X, 0.90f, -0.76f), new Vector3(Oven.X, 0.318f, 0.66f), 33f, from);
             else Look_(new Vector3(Oven.X, 0.77f, -0.66f), new Vector3(Oven.X, 0.228f, 0.66f), 32f, from);
             _hud.Card(null);
-            _hud.Face(null);
             _hud.Strip();
             _hud.Size("");
             Half(false);

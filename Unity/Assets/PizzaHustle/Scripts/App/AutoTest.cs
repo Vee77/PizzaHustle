@@ -42,7 +42,7 @@ namespace PizzaHustle
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-campaign") >= 0) { yield return Campaign(); yield break; }
             yield return new WaitForSeconds(1.5f);
             yield return Shot("01_main_menu");
-            Check("the menu buttons can really be clicked", Click("Start"), "campaign Start");
+            Check("the menu buttons can really be clicked", Click("Campaign"), "campaign button");
             yield return null;
             Check("clicking it opens the first mission", _app.Menus.Page.title.StartsWith("SAL"), _app.Menus.Page.title);
             _app.Door();
@@ -92,6 +92,7 @@ namespace PizzaHustle
             yield return new WaitForSeconds(1.5f);
             yield return Shot("07_dough_choice");
             Check("the pause button can be clicked", Click("II") && _app.Menus.Open, "");
+            yield return Shot("08b_paused");
             yield return new WaitForSeconds(0.3f);
             Check("back to work closes it", Click("Back to work") && !_app.Menus.Open, "");
             _app.Menus.Close();
@@ -158,6 +159,8 @@ namespace PizzaHustle
             yield return new WaitForSeconds(0.3f);
             yield return Shot("15_boxing");
             _app.HandOver();
+            yield return new WaitForSeconds(0.55f);
+            yield return Shot("15b_box_closed");
             while (_app.Stage != Stage.Report) yield return null;
             yield return new WaitForSeconds(0.6f);
             yield return Shot("16_customer_report");
@@ -322,6 +325,44 @@ namespace PizzaHustle
             float at = _app.InOven(3).cooked;
             yield return Until(0, 30f);
             Check("the conveyor stops a pizza at perfect", _app.InOven(0).cooked <= _app.InOven(0).Need + 0.5f, $"{_app.InOven(0).cooked:0.0} s");
+            _app.Door();
+
+            // every topping on one pie, raw and baked, in a brick-walled place
+            foreach (var d in Restaurant.Catalog) if (d.id == "wallBrick") Restaurant.BuyDecor(_app.Save, d);
+            _app.Door();
+            _app.StartShift(null);
+            _app.NewOrder();
+            yield return new WaitForSeconds(0.3f);
+            _app.Portion(PizzaSize.Large);
+            _app.Dough.Fit(Menu.Radius(PizzaSize.Large));
+            _app.SauceStage();
+            Fill(_app.Dough.pizza.sauce, Menu.Radius(PizzaSize.Large));
+            _app.Dough.Paint(-1.2f, -1.2f, 1.2f, 1.2f);
+            _app.CheeseStage();
+            _app.ToppingStage();
+            int placed = 0;
+            foreach (Topping t in System.Enum.GetValues(typeof(Topping)))
+            {
+                _app.Pick(t);
+                for (int i = 0; i < 6; i++, placed++)
+                {
+                    float d = Menu.Radius(PizzaSize.Large) * 0.8f * Mathf.Sqrt((placed + 0.5f) / 66f), a = placed * 2.39996f;
+                    _app.Lay(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d);
+                }
+            }
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("36_all_toppings_raw");
+            _app.OvenStage();
+            yield return new WaitForSeconds(0.4f);
+            _app.SlideIn();
+            while (_app.Busy) yield return null;
+            int where = 0;
+            for (int i = 0; i < 4; i++) if (_app.InOven(i) != null) where = i;
+            yield return Until(where, _app.InOven(where).Need);
+            _app.PullOut(where);
+            while (_app.Stage != Stage.Cut) yield return null;
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("37_all_toppings_baked");
             _app.Door();
 
             // the save survives a reload
@@ -529,10 +570,11 @@ namespace PizzaHustle
         static bool Click(string words)
         {
             Canvas.ForceUpdateCanvases();
-            foreach (var text in FindObjectsByType<UnityEngine.UI.Text>())
+            foreach (var button in FindObjectsByType<UnityEngine.UI.Button>())
             {
-                var button = text.GetComponentInParent<UnityEngine.UI.Button>();
-                if (button == null || text.text != words || text.canvas == null || !text.canvas.enabled) continue;
+                var canvas = button.GetComponentInParent<Canvas>();
+                if (canvas == null || !canvas.enabled) continue;
+                if (button.name != words && !System.Array.Exists(button.GetComponentsInChildren<UnityEngine.UI.Text>(), t => t.text == words)) continue;
                 var corners = new Vector3[4];
                 ((RectTransform)button.transform).GetWorldCorners(corners);
                 var events = UnityEngine.EventSystems.EventSystem.current;

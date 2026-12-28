@@ -8,8 +8,14 @@ namespace PizzaHustle
     {
         static readonly Dictionary<(string, Mood), Sprite> Made = new();
 
+        // the order of the portrait sheet
+        static readonly string[] Cast = { "Mrs. Alvarez", "Big Dave", "Tammy", "Coach Briggs", "The Nguyens", "Old Walt", "Keisha", "Skater Kyle", "Mr. Patel", "Brenda", "Officer Reyes", "Jimmy", "Aunt Rosa", "Trevor", "Dana", "Luis" };
+
         public static Sprite Face(string who, Mood mood)
         {
+            if (who.StartsWith("Sal")) return Art.Get("sal");
+            int i = System.Array.IndexOf(Cast, who);
+            if (i >= 0) return Art.Customer(i);
             if (Made.TryGetValue((who, mood), out var s)) return s;
             int seed = 0;
             foreach (char c in who) seed = seed * 31 + c;

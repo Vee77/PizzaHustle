@@ -42,6 +42,21 @@ namespace PizzaHustle
             return m;
         }
 
+        /// <summary>A photographed surface from Resources/Textures/Surfaces; null when there is none.</summary>
+        public static Material Photograph(string name, float smooth, Vector2 tile)
+        {
+            var t = Resources.Load<Texture2D>("Textures/Surfaces/" + name);
+            if (!t) return null;
+            var m = new Material(Mapped);
+            m.SetTexture("_BaseMap", t);
+            m.SetTexture("_BumpMap", Texture2D.normalTexture);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", 0f);
+            m.SetTextureScale("_BaseMap", tile);
+            return m;
+        }
+
         public static Material Emit(Color color, float power)
         {
             var m = new Material(Glow);

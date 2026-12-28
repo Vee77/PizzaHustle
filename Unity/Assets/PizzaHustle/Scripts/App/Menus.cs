@@ -34,19 +34,24 @@ namespace PizzaHustle
 
         public void MainMenu()
         {
-            string name = _save.ownsShop ? _save.shopName.ToUpperInvariant() : "PIZZA HUSTLE";
-            var p = Sheet(name, _save.shifts == 0 && _save.done.Count == 0 ? "Your first day. The dough is waiting." : $"Shift {_save.shifts + 1}. {_save.orders} pizzas served so far.");
+            var p = new Page
+            {
+                title = _save.ownsShop ? _save.shopName.ToUpperInvariant() : "PIZZA HUSTLE",
+                purse = $"{Career.Ranks[_save.rank].title}  •  {Career.Money(_save.cents)}",
+                note = _save.ownsShop ? _save.shopName : _save.shifts == 0 && _save.done.Count == 0 ? "Your first day. The dough is waiting." : $"Shift {_save.shifts + 1}. {_save.orders} pizzas served so far.",
+            };
             var next = Missions.Next(_save);
-            if (next != null)
-                p.Add($"Campaign: {next.title}", $"Chapter {next.chapter}, {Missions.Chapters[next.chapter - 1]}. {next.brief}", _save.done.Count == 0 ? "Start" : "Continue", () => Begin(next), true, true);
-            p.Add("Open shift", "A regular shift at your level: tickets, tips and wages.", "Clock in", () => StartShift(null), _save.done.Count >= 6 || _save.shifts >= 2);
-            p.Add("All missions", $"{_save.done.Count} of {Missions.All.Count} done.", "Browse", () => ShowMissions(next?.chapter ?? 1));
-            p.Add("Career", CareerLine(), "View", ShowCareer);
-            p.Add("Equipment shop", $"{_save.upgrades.Count} of {Shop.All.Count} owned.", "Shop", () => ShowShop(_shopGroup));
-            p.Add(_save.ownsShop ? "Your restaurant" : "A place of your own", _save.ownsShop ? $"Yesterday's profit: {Career.Money(_save.lastDayProfit)}." : $"Opens at {Career.Ranks[Restaurant.NeedsRank].title}. {Career.Money(Restaurant.PriceCents)} to sign the lease.", "Open", ShowRestaurant);
-            p.Add("Recipe book", $"{Recipes.Unlocked(_save.rank).Count} of {Recipes.All.Count} on the menu.", "Read", ShowRecipes);
-            p.Add("Achievements and challenges", $"{_save.achievements.Count} of {Achievements.All.Length} earned.", "See", ShowAwards);
-            p.Add("Settings", "Sound, and starting over.", "Open", ShowSettings);
+            void Tile(string title, int icon, Action act, string sub = "", bool enabled = true) => p.tiles.Add(new Tile { title = title, icon = icon, act = act, sub = sub, enabled = enabled });
+            Tile("Campaign", Art.Talk, next != null ? () => Begin(next) : () => ShowMissions(1), next != null ? next.title : "Every mission done", true);
+            bool open = _save.done.Count >= 6 || _save.shifts >= 2;
+            Tile("Open shift", Art.Clock, () => StartShift(null), open ? "Tickets, tips and wages" : "Opens after six missions", open);
+            Tile("Missions", Art.Lease, () => ShowMissions(next?.chapter ?? 1));
+            Tile("Career", Art.Card, ShowCareer);
+            Tile("Shop", Art.Cart, () => ShowShop(_shopGroup));
+            Tile("Restaurant", Art.Storefront, ShowRestaurant);
+            Tile("Recipes", Art.Recipes, ShowRecipes);
+            Tile("Achievements", Art.Trophy, ShowAwards);
+            Tile("Settings", Art.Settings, ShowSettings);
             DevRow(p);
             Show(p);
         }
@@ -62,13 +67,15 @@ namespace PizzaHustle
         {
             var p = Sheet("YOUR CAREER", CareerLine());
             var r = Career.Ranks[_save.rank];
-            p.Add($"{r.title}", $"Wage {Career.Money(r.wageCents)} a shift. {r.perk}", null, null, true, true);
+            p.Add($"{r.title}", $"Wage {Career.Money(r.wageCents)} a shift. {r.perk}", null, null, true, true).picture = null;
+            p.rows[0].icon = Art.Badge(_save.rank); p.rows[0].tint = Color.white;
             p.Add("Record", $"{_save.orders} served · {_save.perfects} perfect · {_save.burnt} burnt · {_save.refused} refused\n{_save.shifts} shifts · best streak {_save.bestStreak} · tips {Career.Money(_save.tipsTotal)} · earned {Career.Money(_save.earnedTotal)}");
             for (int i = 0; i < Career.Ranks.Length; i++)
             {
                 var k = Career.Ranks[i];
                 string need = i == 0 ? "Where everyone starts." : $"{k.xp} XP and {k.missions} missions. Bonus {Career.Money(k.bonusCents)}, wage {Career.Money(k.wageCents)}.";
-                p.Add($"{(i <= _save.rank ? "✓ " : "")}{k.title}", $"{need} {k.perk}", null, null, i <= _save.rank + 1);
+                var row = p.Add($"{(i <= _save.rank ? "✓ " : "")}{k.title}", $"{need} {k.perk}", null, null, i <= _save.rank + 1);
+                row.icon = Art.Badge(i); row.tint = Color.white;
             }
             p.foot.Add(("Back", MainMenu));
             Show(p);
@@ -87,8 +94,10 @@ namespace PizzaHustle
                 bool open = Missions.Open(_save, i);
                 int stars = _save.StarsFor(m.id);
                 string goal = m.GoalText();
-                p.Add($"{m.title}  {new string('★', stars)}", $"{m.brief}{(goal.Length > 0 ? "\n" + goal + "." : "")}  Pays {Career.Money(m.rewardCents)}.",
+                var row = p.Add(m.title, $"{m.brief}{(goal.Length > 0 ? " " + goal + "." : "")}  Pays {Career.Money(m.rewardCents)}.",
                     !open ? "Locked" : stars > 0 ? "Replay" : "Start", () => Begin(m), open, m == next);
+                row.stars = stars;
+                row.icon = Art.Icon(m.task switch { Task.Talk => Art.Talk, Task.Wipe => Art.Wipe, Task.Fold => Art.Fold, Task.Stock => Art.Station, Task.Buy => Art.Buy, Task.OwnShop => Art.Lease, _ => Art.Shift });
             }
             p.foot.Add(("Back", MainMenu));
             Show(p);
@@ -206,6 +215,7 @@ namespace PizzaHustle
         void PauseMenu()
         {
             var p = Sheet("PAUSED", "Clocks and ovens are stopped.");
+            p.overKitchen = true;
             p.Add("Sound", _save.muted ? "Muted" : "On", _save.muted ? "Unmute" : "Mute", () => { _save.muted = !_save.muted; ApplyVolume(); Keep(); PauseMenu(); });
             p.foot.Add(("Leave the shift", Door));
             p.foot.Add(("Back to work", _screens.Close));
@@ -224,8 +234,11 @@ namespace PizzaHustle
                 if (u.group != group) continue;
                 var item = u;
                 string why = Shop.Blocked(_save, u, _save.discount);
-                string sub = u.benefit + (why == null || why == "Owned" ? "" : $"  ({why})");
-                p.Add(u.name, sub, why == "Owned" ? "Owned" : "Buy " + Career.Money(Shop.Price(u, _save.discount)), () => Buy(item.id), why == null, why == "Owned");
+                bool owned = why == "Owned", locked = why != null && !owned && why != "Not enough money";
+                string lacking = why == null || owned ? "" : $"  {why}.";
+                var row = p.Add(u.name, u.benefit + lacking, owned ? "Owned" : locked ? "Locked" : "Buy", () => Buy(item.id), why == null, false);
+                row.picture = Art.Get("shop_" + u.id);
+                row.price = Career.Money(Shop.Price(u, _save.discount));
             }
             p.foot.Add(("Back", () => { var m = Missions.Next(_save); if (m != null && m.task == Task.Buy && Missions.Satisfied(_save, m)) CompleteJob(m); else MainMenu(); }));
             Show(p);
@@ -428,7 +441,7 @@ namespace PizzaHustle
             if (_save.decor.Contains("wallCream") || _save.decor.Contains("wallBrick"))
             {
                 bool cream = _save.decor.Contains("wallCream") && !_save.decor.Contains("wallBrick");
-                var wall = cream ? Look.Plain(0xd9c49a, 0.3f) : Look.Painted(512, (u, v) =>
+                var wall = cream ? Look.Plain(0xd9c49a, 0.3f) : Look.Photograph("brick", 0.1f, new Vector2(1.8f, 1.8f)) ?? Look.Painted(512, (u, v) =>
                 {
                     float row = v * 16f; int r = (int)row; float col = u * 8f + (r % 2) * 0.5f; int c = (int)col;
                     if (row - r < 0.12f || col - c < 0.05f) return Look.Hex(0x9a8a72);

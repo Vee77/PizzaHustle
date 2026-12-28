@@ -33,3 +33,17 @@ for name, (l, t, r, b) in PIECES.items():
         fill = Image.alpha_composite(fill.filter(ImageFilter.MaxFilter(5)), fill)
     fill.convert('RGB').save(os.path.join(DST, name + '.png'))
     print('piece', name)
+
+# straight skins for the curved pepper and onion shapes, and the kitchen's own surfaces
+for name in ['greenpepper_strip', 'onion_strip']:
+    path = os.path.join(SRC, name + '.png')
+    if os.path.exists(path):
+        Image.open(path).convert('RGB').resize((256, 1024), Image.LANCZOS).save(os.path.join(DST, name + '.png'))
+        print('strip', name)
+WALLS = os.path.join(DST, '..', 'Surfaces')
+os.makedirs(WALLS, exist_ok=True)
+for name in ['brick', 'tile_red', 'boxlid']:
+    path = os.path.join(SRC, name + '.png')
+    if os.path.exists(path):
+        Image.open(path).convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(WALLS, name + '.png'))
+        print('surface', name)

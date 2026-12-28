@@ -26,6 +26,8 @@ namespace PizzaHustle.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Icons/appicon.png");
+            if (icon) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
 
             var mobile = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
             foreach (var name in new[] { "Mobile_RPAsset", "PC_RPAsset" })
