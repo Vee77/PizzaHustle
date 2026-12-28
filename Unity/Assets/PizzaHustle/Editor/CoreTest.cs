@@ -80,6 +80,8 @@ namespace PizzaHustle.EditorTools
             }
             Say($"a perfect career finishes: rank {Career.Ranks[save.rank].title}, ${save.cents / 100}, {save.done.Count} done, {save.achievements.Count} achievements", save.done.Count == Missions.All.Count && save.rank >= 8);
 
+            Careful(rng);
+
             var fresh = new SaveData();
             var first = new Shift(fresh, Missions.All[4], rng, Shop.PerksOf(fresh));
             first.Serve(fresh, first.tickets[0], new Pizza(), default, 1f);
@@ -103,6 +105,41 @@ namespace PizzaHustle.EditorTools
 
             Debug.Log($"PHTEST done failed={_failed}");
             EditorApplication.Exit(_failed == 0 ? 0 : 1);
+        }
+
+        /// <summary>A decent but imperfect player: how long the campaign takes and what money they have. Information only.</summary>
+        static void Careful(System.Random rng)
+        {
+            var save = new SaveData();
+            int extra = 0, played = 0, chapter = 0;
+            for (int i = 0; i < Missions.All.Count && played < 400;)
+            {
+                var m = Missions.All[i];
+                if (m.chapter != chapter) { chapter = m.chapter; Debug.Log($"PHINFO ch{chapter} starts: ${save.cents / 100} rank {Career.Ranks[save.rank].title} xp {save.xp} shifts {save.shifts} upgrades {save.upgrades.Count}"); }
+                if (m.task == Task.OwnShop && !save.ownsShop && !Restaurant.BuyShop(save, "Sim Pies")) { Open(save, rng); extra++; continue; }
+                if (m.task == Task.Buy)
+                {
+                    foreach (var u in Shop.All) if (save.upgrades.Count < m.target) Shop.Buy(save, u);
+                    if (!Missions.Satisfied(save, m)) { Open(save, rng); extra++; played++; continue; }
+                }
+                if (m.task != Task.Shift) { save.Complete(m.id, 2); save.xp += m.rewardXp; save.Earn(m.rewardCents); Career.Promote(save); i++; continue; }
+                var shift = new Shift(save, m, rng, Shop.PerksOf(save));
+                foreach (var t in shift.tickets) { t.started = true; t.waited = 90f; var p = Make(t.order); p.bake += 2f; shift.Serve(save, t, p, default, Shop.PerksOf(save).tips); }
+                shift.seconds = 100f * shift.tickets.Count;
+                var r = shift.ClockOut(save);
+                played++;
+                if (r.passed) i++; else { Debug.Log($"PHINFO stuck on {m.id} {m.title}: avg {shift.Average} tips {shift.tipCents}"); i++; save.Complete(m.id, 1); }
+                // keeps back enough for the lease once it is in sight
+                foreach (var u in Shop.All) if (u.cents < save.cents / (save.rank >= 5 && !save.ownsShop ? 8 : 3)) Shop.Buy(save, u);
+            }
+            Debug.Log($"PHINFO end: ${save.cents / 100} rank {Career.Ranks[save.rank].title} xp {save.xp} shifts {save.shifts} extra open shifts {extra} upgrades {save.upgrades.Count} earned ${save.earnedTotal / 100}");
+        }
+
+        static void Open(SaveData save, System.Random rng)
+        {
+            var shift = new Shift(save, null, rng, Shop.PerksOf(save));
+            foreach (var t in shift.tickets) { t.started = true; var p = Make(t.order); p.bake += 2f; shift.Serve(save, t, p, default, Shop.PerksOf(save).tips); }
+            shift.ClockOut(save);
         }
 
         static void Say(string what, bool ok)

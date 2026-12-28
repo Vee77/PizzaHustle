@@ -7,7 +7,7 @@ $unity = "C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe"
 function Invoke-Unity($method, $log, $extra) {
     $a = "-batchmode -projectPath `"$p\Unity`" -executeMethod $method -logFile `"$p\$log`" $extra"
     $r = Start-Process $unity -ArgumentList $a -PassThru -Wait
-    Select-String "$p\$log" -Pattern "error CS|Shader error|^PHTEST|^PHBUILD" | Select-Object -ExpandProperty Line -Unique | Out-Host
+    Select-String "$p\$log" -Pattern "error CS|Shader error|^PHTEST|^PHBUILD|^PHINFO" | Select-Object -ExpandProperty Line -Unique | Out-Host
     return $r.ExitCode
 }
 if ($Release) {

@@ -562,8 +562,8 @@ namespace PizzaHustle
             }
             bool full = _current != null && _current.step == Stage.Oven;
             _hud.Stage("Bake your pizza", full ? "The oven is full. Tap a pizza to take it out." : "Tap a pizza to remove it when ready.");
-            if (full) _hud.Buttons();
-            else if (_shown != null) _hud.Buttons(("Back to the board", Resume));
+            if (_shown != null) _hud.Buttons(("Back to the board", Resume));
+            else if (full) _hud.Buttons();
             else if (_current != null) _hud.Buttons(("Back to prep", Resume));
             else if (_shift?.Next() != null) _hud.Buttons(("Next order", NewOrder));
             else if (Baking) _hud.Buttons();
@@ -756,7 +756,7 @@ namespace PizzaHustle
             _hud.Visible(!_screens.Open);
             _sound.Room = Stage == Stage.Door ? 0.25f : 0.55f;
             Steam(dt);
-            if (_screens.Open) { _down = down; return; }          // menus pause the kitchen
+            if (_screens.Open) { _down = down; _onUI = true; return; }          // menus pause the kitchen
             _hud.Pause(Stage != Stage.Door, PauseMenu);
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && Stage != Stage.Door) { PauseMenu(); return; }
             Bake(dt);

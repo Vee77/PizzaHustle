@@ -41,6 +41,11 @@ namespace PizzaHustle
             Random.InitState(4);
             yield return new WaitForSeconds(1.5f);
             yield return Shot("01_main_menu");
+            Check("the menu buttons can really be clicked", Click("Start"), "campaign Start");
+            yield return null;
+            Check("clicking it opens the first mission", _app.Menus.Page.title.StartsWith("SAL"), _app.Menus.Page.title);
+            _app.Door();
+            yield return null;
             Check("a new career starts at busboy with nothing", _app.Save.rank == 0 && _app.Save.cents == 0 && _app.Save.done.Count == 0, "");
 
             // chapter one: meet the manager, wipe, fold, learn the station
@@ -85,11 +90,18 @@ namespace PizzaHustle
             _app.NewOrder();
             yield return new WaitForSeconds(1.5f);
             yield return Shot("07_dough_choice");
+            Check("the pause button can be clicked", Click("II") && _app.Menus.Open, "");
+            yield return new WaitForSeconds(0.3f);
+            Check("back to work closes it", Click("Back to work") && !_app.Menus.Open, "");
+            _app.Menus.Close();
+            yield return new WaitForSeconds(0.3f);
             _app.Portion(PizzaSize.Medium);
             yield return new WaitForSeconds(0.3f);
             float want = Menu.Radius(PizzaSize.Medium);
             yield return Stretch(want);
             yield return Shot("08_stretched");
+            Check("a kitchen button can be clicked", Click("Sauce it") && _app.Stage == Stage.Sauce, _app.Stage.ToString());
+            yield return null;
             Check("medium reached without a tear", Mathf.Abs(_app.Dough.Mean - want) < 0.05f && _app.Dough.pizza.tears == 0,
                 $"radius {_app.Dough.Mean:0.00} round {_app.Dough.pizza.roundness:0.00} tears {_app.Dough.pizza.tears}");
 
@@ -313,6 +325,27 @@ namespace PizzaHustle
         }
 
         static void Press(System.Action a) => a();
+
+        /// <summary>Clicks the button showing these words, the way a finger would: through whatever is on top.</summary>
+        static bool Click(string words)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var text in FindObjectsByType<UnityEngine.UI.Text>())
+            {
+                var button = text.GetComponentInParent<UnityEngine.UI.Button>();
+                if (button == null || text.text != words || text.canvas == null || !text.canvas.enabled) continue;
+                var corners = new Vector3[4];
+                ((RectTransform)button.transform).GetWorldCorners(corners);
+                var events = UnityEngine.EventSystems.EventSystem.current;
+                var data = new UnityEngine.EventSystems.PointerEventData(events) { position = (corners[0] + corners[2]) / 2 };
+                var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                events.RaycastAll(data, hits);
+                if (hits.Count == 0 || hits[0].gameObject.GetComponentInParent<UnityEngine.UI.Button>() != button) continue;
+                UnityEngine.EventSystems.ExecuteEvents.Execute(button.gameObject, data, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+                return true;
+            }
+            return false;
+        }
 
         IEnumerator Stretch(float want)
         {

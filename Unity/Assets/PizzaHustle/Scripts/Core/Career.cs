@@ -51,15 +51,15 @@ namespace PizzaHustle
         public static readonly Rank[] Ranks =
         {
             R("Busboy", 0, 0, 7, 0, "Cheese and pepperoni on the menu."),
-            R("Kitchen assistant", 250, 3, 9, 10, "Mushroom and sausage. The shop sells you a second oven deck space."),
-            R("Junior pizza maker", 900, 8, 12, 20, "Vegetarian, thin crust and special requests."),
-            R("Pizza maker", 2000, 13, 15, 30, "Hawaiian and Margherita."),
-            R("Senior pizza maker", 3600, 19, 19, 45, "Supreme, meat lovers and half-and-half."),
-            R("Shift leader", 5600, 25, 24, 60, "BBQ chicken. You can hire help for a shift."),
-            R("Assistant manager", 8000, 30, 30, 80, "Buffalo chicken and commercial equipment."),
-            R("Restaurant manager", 11000, 35, 38, 120, "You can buy your own pizzeria."),
-            R("Pizzeria owner", 14000, 40, 50, 200, "Your own menu, staff and decor."),
-            R("Franchise owner", 19000, 48, 70, 500, "New locations pay into your books every day."),
+            R("Kitchen assistant", 500, 3, 9, 10, "Mushroom and sausage. The shop sells you a second oven deck space."),
+            R("Junior pizza maker", 2000, 8, 12, 20, "Vegetarian, thin crust and special requests."),
+            R("Pizza maker", 4500, 13, 15, 30, "Hawaiian and Margherita."),
+            R("Senior pizza maker", 8500, 19, 19, 45, "Supreme, meat lovers and half-and-half."),
+            R("Shift leader", 13000, 25, 24, 60, "BBQ chicken. You can hire help for a shift."),
+            R("Assistant manager", 17000, 30, 30, 80, "Buffalo chicken and commercial equipment."),
+            R("Restaurant manager", 21000, 35, 38, 120, "You can buy your own pizzeria."),
+            R("Pizzeria owner", 27000, 40, 50, 200, "Your own menu, staff and decor."),
+            R("Franchise owner", 36000, 48, 70, 500, "New locations pay into your books every day."),
         };
 
         /// <summary>Moves up as far as experience and missions allow; returns the promotions earned.</summary>
