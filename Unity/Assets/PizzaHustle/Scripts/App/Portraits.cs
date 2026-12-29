@@ -13,7 +13,7 @@ namespace PizzaHustle
 
         public static Sprite Face(string who, Mood mood)
         {
-            if (who.StartsWith("Sal")) return Art.Get("sal");
+            if (who.StartsWith("Nino")) return Art.Get("sal");
             int i = System.Array.IndexOf(Cast, who);
             if (i >= 0) return Art.Customer(i, mood) ?? Art.Customer(i, Mood.Delighted);
             if (Made.TryGetValue((who, mood), out var s)) return s;

@@ -44,7 +44,7 @@ namespace PizzaHustle
             yield return Shot("01_main_menu");
             Check("the menu buttons can really be clicked", Click("Campaign"), "campaign button");
             yield return null;
-            Check("clicking it opens the first mission", _app.Menus.Page.title.StartsWith("SAL"), _app.Menus.Page.title);
+            Check("clicking it opens the first mission", _app.Menus.Page.title.StartsWith("NINO"), _app.Menus.Page.title);
             _app.Door();
             yield return null;
             Check("a new career starts at busboy with nothing", _app.Save.rank == 0 && _app.Save.cents == 0 && _app.Save.done.Count == 0, "");
@@ -295,11 +295,11 @@ namespace PizzaHustle
             Check("stretching far past the size does tear it", _app.Dough.pizza.tears > 0, $"radius {_app.Dough.Mean:0.00} tears {_app.Dough.pizza.tears}");
             _app.Door();
 
-            // Sal's, before there is a place of your own
-            _app.Visit(false); yield return new WaitForSeconds(0.6f); yield return Shot("40_sals_front");
-            _app.Visit(true); yield return new WaitForSeconds(0.6f); yield return Shot("41_sals_inside");
-            _app.Begin(Missions.All[0]); yield return new WaitForSeconds(0.6f); yield return Shot("42_meet_sal");
-            Check("Sal meets you at Sal's", _app.Visiting, "");
+            // Nino's, before there is a place of your own
+            _app.Visit(false); yield return new WaitForSeconds(0.6f); yield return Shot("40_ninos_front");
+            _app.Visit(true); yield return new WaitForSeconds(0.6f); yield return Shot("41_ninos_inside");
+            _app.Begin(Missions.All[0]); yield return new WaitForSeconds(0.6f); yield return Shot("42_meet_nino");
+            Check("Nino meets you at Nino's", _app.Visiting, "");
             _app.Door();
 
             // ownership, staff, decor and the big oven

@@ -163,13 +163,13 @@ namespace PizzaHustle
         void Sheet(RectTransform safe, Vector2 size, Page page)
         {
             // mid-shift pages are small, so the kitchen stays in view around them
-            float wide = Mathf.Min(page.overKitchen ? 1100f : 1488f, size.x - 20f), high = Mathf.Min(size.y - 12f, page.overKitchen ? 460f : 1040f);
+            float wide = Mathf.Min(page.overKitchen ? 1100f : 1488f, size.x - 20f), high = Mathf.Min(size.y - 12f, page.overKitchen ? (page.face ? 660f : 460f) : 1040f);
             var board = Art.Piece(safe, "panel_large").At(Mid, 0, 0, wide, high);
             var on = board.transform;
             Art.Checker(on).At(Top, 0, -12, wide - 90, 16);
             Art.Checker(on).At(Bottom, 0, 12, wide - 90, 16);
 
-            var head = Art.Piece(on, "title_bar").At(Top, 0, -34, Mathf.Min(660f, wide - (page.overKitchen ? 660f : 700f)), 94);
+            var head = Art.Piece(on, "title_bar").At(Top, 0, -34, Mathf.Min(660f, wide - (page.purse.Length == 0 ? 440f : page.overKitchen ? 660f : 700f)), 94);
             Art.Words(head.transform, Art.Sign, 38, Art.Cream, TextAnchor.MiddleCenter, page.title).In(44, 6, 44, 6).Fit(22);
             if (page.purse.Length > 0)
             {

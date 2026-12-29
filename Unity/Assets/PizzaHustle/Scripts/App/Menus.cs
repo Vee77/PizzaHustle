@@ -122,20 +122,21 @@ namespace PizzaHustle
 
         static readonly string[] Welcome =
         {
-            "You're the new busboy? Good. I'm Sal. This is my place, such as it is.",
-            "Rule one: the customer reads the ticket back to me with their face. Get it wrong and I see it.",
-            "Rule two: clean as you go. A sticky table loses me a regular.",
-            "You keep your head down and your dough round, and one day you might run a kitchen. Now grab a rag.",
+            "You're the new busboy? Good. I'm Nino. Welcome to Nino's Pizza.",
+            "Rule one. Watch their face when they open the box. You'll know how you did.",
+            "Rule two. Clean as you go. A sticky table costs me a regular.",
+            "Keep your head down and your dough round. One day you might run this place. Now grab a rag.",
         };
 
         void Talk(Mission m)
         {
-            // Sal meets you at the door, then shows you round
+            // Nino meets you at the door, then shows you round
             if (!_save.ownsShop) StandIn(_talk > 0);
-            var p = Sheet("SAL, THE MANAGER", Welcome[_talk]);
+            var p = Sheet("NINO, THE MANAGER", Welcome[_talk]);
             p.overKitchen = !_save.ownsShop;
             p.dim = 0.3f;
-            p.face = Portraits.Face("Sal the manager", _talk == 1 ? Mood.Disappointed : Mood.Satisfied);
+            p.purse = "";
+            p.face = Portraits.Face("Nino the manager", _talk == 1 ? Mood.Disappointed : Mood.Satisfied);
             p.foot.Add((_talk + 1 < Welcome.Length ? "Next" : "Yes, boss", () =>
             {
                 if (++_talk < Welcome.Length) Talk(m);
@@ -326,7 +327,7 @@ namespace PizzaHustle
             if (_nameDraft.Length == 0) _nameDraft = Restaurant.Names[0];
             bool rank = _save.rank >= Restaurant.NeedsRank, money = _save.cents >= Restaurant.PriceCents;
             var p = Sheet("A PLACE OF YOUR OWN", "A small storefront on the corner, lease and keys.");
-            p.Add("Sal's Pizza", "Where you work until you have a place of your own.", "Look around", () => Visit(false));
+            p.Add("Nino's Pizza", "Where you work until you have a place of your own.", "Look around", () => Visit(false));
             p.field = _nameDraft;
             p.typed = v => _nameDraft = v;
             p.Add(Career.Money(Restaurant.PriceCents) + " to sign", !rank ? $"The bank wants a {Career.Ranks[Restaurant.NeedsRank].title} at least." : !money ? $"You have {Career.Money(_save.cents)}." : "Name it above, then sign.",
@@ -417,14 +418,14 @@ namespace PizzaHustle
         Transform _place;
 
         /// <summary>The storefront or the dining room, with nothing over it but the way back.</summary>
-        /// <summary>Your own place once you have one; until then, Sal's where you work.</summary>
+        /// <summary>Your own place once you have one; until then, Nino's where you work.</summary>
         public void Visit(bool inside)
         {
             _screens.Close();
             StandIn(inside);
             Bare();
             bool own = _save.ownsShop;
-            _hud.Stage(own ? (inside ? "Your dining room" : _save.shopName) : "Sal's Pizza", "");
+            _hud.Stage(own ? (inside ? "Your dining room" : _save.shopName) : "Nino's Pizza", "");
             _hud.Buttons((inside ? "Outside" : "Inside", () => Visit(!inside)), ("Back", () => { FrontView(); Bare(); ShowRestaurant(); }));
         }
 

@@ -135,7 +135,7 @@ namespace PizzaHustle
             int next = _rng.Next(StockNames.Length);
             if (next == _wants) next = (next + 1) % StockNames.Length;
             _wants = next;
-            _hud.Stage("Learn the station", $"Sal: \"{StockNames[_wants]}!\"  Tap it.");
+            _hud.Stage("Learn the station", $"Nino: \"{StockNames[_wants]}!\"  Tap it.");
         }
 
         public int Wanted => _wants;
@@ -144,7 +144,7 @@ namespace PizzaHustle
         public void PointAt(int which)
         {
             if (_chore == null || _chore.task != Task.Stock || _doneIn > 0f) return;
-            if (which != _wants) { _sound.Play(Sfx.Bad); _hud.Hint($"That's {StockNames[which].ToLowerInvariant()}. Sal wants {StockNames[_wants].ToLowerInvariant()}."); return; }
+            if (which != _wants) { _sound.Play(Sfx.Bad); _hud.Hint($"That's {StockNames[which].ToLowerInvariant()}. Nino wants {StockNames[_wants].ToLowerInvariant()}."); return; }
             _sound.Play(Sfx.Ding);
             _count++;
             if (_count < _chore.target) NextCall();

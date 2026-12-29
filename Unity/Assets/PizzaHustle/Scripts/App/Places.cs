@@ -209,6 +209,36 @@ namespace PizzaHustle
             }
         }
 
+        /// <summary>A framed photograph or clipping from Resources/UI, fitted inside the mat without stretching.</summary>
+        static void Photo(Transform p, Vector3 at, float yaw, float wide, float tall, string name)
+        {
+            var g = Group(p, at, yaw);
+            Box(g, Wood(0x24140a, 0x46260f), 0f, 0f, 0f, wide, tall, 0.04f);
+            Box(g, Flat(0xd8ccb0, 0.2f), 0f, 0f, -0.022f, wide - 0.07f, tall - 0.07f, 0.004f, 0.001f);
+            var t = Resources.Load<Texture2D>("UI/" + name);
+            if (!t) { Debug.LogError("PHART missing " + name); return; }
+            float fit = Mathf.Min((wide - 0.08f) / t.width, (tall - 0.08f) / t.height), x = t.width * fit / 2f, y = t.height * fit / 2f;
+            var mesh = new Mesh
+            {
+                vertices = new Vector3[] { new(-x, -y), new(-x, y), new(x, y), new(x, -y) },
+                uv = new Vector2[] { new(0f, 0f), new(0f, 1f), new(1f, 1f), new(1f, 0f) },
+                triangles = new[] { 0, 1, 2, 0, 2, 3 },
+            };
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            var print = Keep("photo " + name, () =>
+            {
+                var m = new Material(Look.Mapped);
+                m.SetTexture("_BaseMap", t);
+                m.SetTexture("_BumpMap", Texture2D.normalTexture);
+                m.SetColor("_BaseColor", Color.white);
+                m.SetFloat("_Smoothness", 0.15f);
+                m.SetFloat("_Metallic", 0f);
+                return m;
+            });
+            Shapes.Spawn("print", mesh, print, g, new Vector3(0f, 0f, -0.026f));
+        }
+
         static void BoxStack(Transform p, Vector3 at, int count, bool printed)
         {
             var card = Flat(0xc39a64, 0.08f);
@@ -456,7 +486,7 @@ namespace PizzaHustle
             return t;
         }
 
-        // ---- Sal's, where the first job is ----
+        // ---- Nino's, where the first job is ----
 
         static Material Panelling => Keep("panel", () => Look.Painted(512, (u, v) =>
         {
@@ -569,10 +599,10 @@ namespace PizzaHustle
             Box(t, Flat(0x9a9da4, 0.7f, 0.85f), 2.05f, 0.82f, 5.25f, 0.5f, 0.05f, 0.4f);
             Box(t, Flat(0xd8ccac, 0.5f), 1.57f, 1.45f, 4.43f, 0.09f, 0.24f, 0.07f, 0.02f);        // the wall phone
             SalsCounter(t, -0.05f, 4.2f, 2.9f);
-            Picture(t, new Vector3(-2.28f, 1.75f, 2.0f), -90f, 0.85f, 0.65f, 12);
-            Picture(t, new Vector3(-2.28f, 1.65f, 3.3f), -90f, 0.4f, 0.45f, 15);
-            Picture(t, new Vector3(-2.28f, 1.6f, 4.3f), -90f, 0.3f, 0.3f, 19);
-            Picture(t, new Vector3(2.28f, 1.7f, 2.9f), 90f, 0.4f, 0.55f, 23);
+            Photo(t, new Vector3(-2.28f, 1.75f, 2.6f), -90f, 0.85f, 0.65f, "nino_opening_day");
+            Photo(t, new Vector3(-2.28f, 1.65f, 3.5f), -90f, 0.4f, 0.45f, "nino_press_1982");
+            Photo(t, new Vector3(-2.28f, 1.6f, 4.3f), -90f, 0.3f, 0.3f, "nino_friday_night");
+            Photo(t, new Vector3(2.28f, 1.7f, 2.9f), 90f, 0.4f, 0.55f, "nino_readers_choice_1994");
             foreach (var (x, z) in new[] { (-0.95f, 1.45f), (-1.2f, 3.0f) })
             {
                 Laminate(t, new Vector3(x, 0f, z));
@@ -626,7 +656,7 @@ namespace PizzaHustle
             // the painted board with its chequers, two lamps over it
             Box(t, chrome, -0.1f, 2.86f, 0f, 5.95f, 0.66f, 0.1f, 0.015f);
             Box(t, Flat(0xf0e2bc, 0.4f), -0.1f, 2.86f, -0.045f, 5.85f, 0.56f, 0.04f);
-            Words(t, "SAL'S PIZZA", new Vector3(-0.1f, 2.86f, -0.072f), 0.42f, 4.2f, Look.Hex(0xa01a12));
+            Words(t, "NINO'S PIZZA", new Vector3(-0.1f, 2.86f, -0.072f), 0.42f, 4.2f, Look.Hex(0xa01a12));
             Checker(t, -2.9f, -2.42f, 2.86f, -0.07f);
             Checker(t, 2.22f, 2.7f, 2.86f, -0.07f);
             foreach (float x in new[] { -1.2f, 1.6f })
@@ -656,7 +686,7 @@ namespace PizzaHustle
             var counter = Group(t, new Vector3(0.2f, 0f, 1.35f));
             counter.localScale = new Vector3(0.82f, 0.92f, 0.55f);
             SalsCounter(counter, 0f, 0f, 2.7f);
-            Picture(t, new Vector3(-2.3f, 1.65f, 1.93f), 0f, 0.42f, 0.52f, 12);
+            Photo(t, new Vector3(-2.3f, 1.65f, 1.93f), 0f, 0.56f, 0.44f, "nino_opening_day");
             foreach (float x in new[] { -1.55f, 0.45f })
             {
                 Laminate(t, new Vector3(x, 0f, 0.6f));

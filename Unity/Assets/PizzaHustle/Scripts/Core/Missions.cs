@@ -53,10 +53,10 @@ namespace PizzaHustle
             }
 
             Ch(1);
-            Job("Meet the manager", Task.Talk, "Sal runs the place. Hear them out before you touch anything.");
+            Job("Meet the manager", Task.Talk, "Nino runs the place. Hear him out before you touch anything.");
             Job("Clean a table", Task.Wipe, "Table four is a disaster. Wipe it spotless.");
             Job("Fold pizza boxes", Task.Fold, "Boxes don't fold themselves. Make eight.", 8);
-            Job("Learn the ingredient station", Task.Stock, "Sal calls it out, you tap it.", 6);
+            Job("Learn the ingredient station", Task.Stock, "Nino calls it out, you tap it.", 6);
             S("Your first cheese pizza", "One medium cheese. Take your time.", Goal.Serve, 0, "cheese@medium");
             S("First shift", "Two orders, start to finish.", Goal.Serve, 0, "cheese@medium pepperoni@medium");
 
@@ -66,7 +66,7 @@ namespace PizzaHustle
             S("Size matters", "Small, medium, large. Get each one right.", Goal.Average, 78, "cheese@small pepperoni@large sausage@medium");
             S("Special instructions", "Read the whole ticket.", Goal.Average, 75, "cheese@medium,xc pepperoni@medium,lc sausage@large,6");
             S("Oven timing", "Four bakes. Some want it well done.", Goal.Average, 80, "cheese@medium pepperoni@medium,well mushroom@small sausage@medium");
-            S("First performance bonus", "Sal pays extra for one perfect pie.", Goal.Perfects, 1, "cheese@medium pepperoni@medium cheese@small");
+            S("First performance bonus", "Nino pays extra for one perfect pie.", Goal.Perfects, 1, "cheese@medium pepperoni@medium cheese@small");
 
             Ch(3);
             S("Two at once", "Start the next one while the first bakes.", Goal.Serve, 0, "cheese@medium pepperoni@medium mushroom@medium sausage@medium", 260);
@@ -82,7 +82,7 @@ namespace PizzaHustle
             S("Ticket pileup", "Five tickets on the rail.", Goal.NoRefusals, 0, "* * * * *", 270);
             S("Well done day", "Well-done orders everywhere.", Goal.Average, 80, "cheese@medium,well pepperoni@medium sausage@medium,well cheese@small", 240);
             S("Out of peppers", "The delivery is short. Work with it.", Goal.Average, 75, "pepperoni@medium sausage@large mushroom@medium cheese@medium", 240, "shortage");
-            S("Promotion shift", "Sal is watching every pie.", Goal.Average, 85, "pepperoni@large veggie@medium cheese@medium,xc,sq sausage@medium", 260, "critic");
+            S("Promotion shift", "Nino is watching every pie.", Goal.Average, 85, "pepperoni@large veggie@medium cheese@medium,xc,sq sausage@medium", 260, "critic");
 
             Ch(5);
             S("Island night", "Hawaiian, love it or not.", Goal.Average, 80, "hawaiian@medium hawaiian@large margherita@medium", 260);
