@@ -35,6 +35,7 @@ namespace PizzaHustle
         public string field;                    // a text box holding this, when set
         public Action<string> typed;
         public Sprite face;
+        public string story, heading, speaker;   // a picture to fill the screen, under a chapter name and a speaker
         public float scroll = 1f;
         public bool overKitchen;                // the kitchen shows through, dimmed (in the middle of a shift)
             public float dim = 0.82f;              // how dark that is
@@ -98,7 +99,8 @@ namespace PizzaHustle
             // behind everything; this also stops taps reaching the kitchen
             var dim = Art.Flat(root, new Color(0.07f, 0.045f, 0.035f, page.overKitchen ? page.dim : 1f)).In(-50, -50, -50, -50);
             dim.raycastTarget = true;
-            if (!page.overKitchen)
+            if (page.story != null) Picture(root, canvas, page.story);
+            else if (!page.overKitchen)
             {
                 float wide = Mathf.Max(canvas.x, canvas.y * 2532f / 1900f);
                 Art.Picture(root, Art.Get("menu_bg")).At(Mid, 0, 0, wide, wide * 1900f / 2532f);
@@ -110,8 +112,66 @@ namespace PizzaHustle
             Canvas.ForceUpdateCanvases();
             var size = safe.rect.size;
 
-            if (page.tiles.Count > 0) Main(safe, size, page);
+            if (page.story != null) Story(safe, size, page);
+            else if (page.tiles.Count > 0) Main(safe, size, page);
             else Sheet(safe, size, page);
+        }
+
+        // ---- a chapter opening: the picture fills the screen, the words sit in its dark left side ----
+        Texture2D _picture, _shade;
+
+        void Picture(RectTransform root, Vector2 canvas, string path)
+        {
+            var next = Resources.Load<Texture2D>(path);
+            if (!next) { Debug.LogError("PHART missing " + path); return; }
+            if (_picture && _picture != next) Resources.UnloadAsset(_picture);
+            _picture = next;
+
+            float shape = (float)next.width / next.height;
+            float wide = Mathf.Max(canvas.x, canvas.y * shape), high = wide / shape;
+            var image = Art.Node("story", root).gameObject.AddComponent<RawImage>();
+            image.texture = next;
+            image.raycastTarget = false;
+            // a squarer screen loses mostly the empty left side, so whoever is on the right stays in view
+            image.rectTransform.At(Mid, -(wide - canvas.x) * 0.3f, 0, wide, high);
+
+            if (!_shade)
+            {
+                _shade = new Texture2D(128, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int x = 0; x < 128; x++)
+                    _shade.SetPixel(x, 0, new Color(0.05f, 0.025f, 0.02f, 0.92f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(48f, 127f, x)))));
+                _shade.Apply();
+            }
+            var shade = Art.Node("shade", root).gameObject.AddComponent<RawImage>();
+            shade.texture = _shade;
+            shade.raycastTarget = false;
+            shade.rectTransform.In();
+            shade.rectTransform.anchorMax = new Vector2(0.68f, 1);
+        }
+
+        void Story(RectTransform safe, Vector2 size, Page page)
+        {
+            float wide = Mathf.Min(700f, size.x * 0.45f);
+            Text Line(Font font, int high, Color color, TextAnchor align, string words, float x, float y, float tall, Vector2 from)
+            {
+                var t = Art.Words(safe, font, high, color, align, words).At(from, x, y, wide, tall);
+                t.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2, -2);
+                return t;
+            }
+            Line(Art.Bold, 30, Art.Gold, TextAnchor.UpperLeft, page.title.StartsWith("CHAPTER") || page.title == "THE END" ? page.title : "CHAPTER 1", 48, -40, 40, TopLeft);
+            Line(Art.Sign, 54, Art.Cream, TextAnchor.UpperLeft, page.heading, 48, -80, 140, TopLeft).Fit(32);
+            Line(Art.Bold, 26, Art.Gold, TextAnchor.LowerLeft, page.speaker, 48, 366, 34, Vector2.zero);
+            Line(Art.Bold, 36, Art.Cream, TextAnchor.UpperLeft, page.note, 48, 144, 214, Vector2.zero).Fit(24);
+
+            float x = 48;
+            for (int i = 0; i < page.foot.Count; i++)
+            {
+                var (label, act) = page.foot[i];
+                float across = i == 0 ? 300 : 200;
+                Art.Button(safe, label, i == 0 ? "button_primary" : "button_secondary", act, 32).At(Vector2.zero, x, 38, across, 90);
+                x += across + 18;
+            }
+            Line(Art.Bold, 22, Art.Cream, TextAnchor.MiddleLeft, page.purse, x + 8, 68, 30, Vector2.zero);
         }
 
         // ---- the main menu: the sign on the left, the choices on a menu board at the right ----

@@ -1,0 +1,137 @@
+
+== one mistake at a time: pepperoni@medium (price 1350) ==
+nothing wrong                      score 100 Perfect    Delighted    tip  405  | 
+dough size x0.95                   score  99 Perfect    Delighted    tip  405  | 
+dough size x0.9                    score  90 Perfect    Satisfied    tip  243  | The cheese ran onto the crust. / The sauce ran onto the crust. / The pizza was too small.
+dough size x0.85                   score  82 Good       Satisfied    tip  243  | The cheese ran onto the crust. / The pizza was too small. / The sauce ran onto the crust.
+dough size x1.1                    score  97 Perfect    Delighted    tip  405  | The pizza was too big.
+roundness 0.90                     score  98 Perfect    Delighted    tip  405  | The dough was lopsided.
+one tear                           score  96 Perfect    Delighted    tip  405  | The dough was torn.
+sauce x0.5                         score  97 Perfect    Delighted    tip  405  | Not enough sauce.
+sauce x0.75                        score  99 Perfect    Delighted    tip  405  | 
+sauce x1.25                        score  99 Perfect    Delighted    tip  405  | 
+sauce x1.5                         score  97 Perfect    Delighted    tip  405  | Too much sauce.
+sauce x2                           score  95 Perfect    Delighted    tip  405  | Too much sauce.
+sauce only to 85% of the radius    score  96 Perfect    Delighted    tip  405  | Not enough sauce.
+sauce half the pizza               score  92 Perfect    Delighted    tip  405  | Not enough sauce.
+no sauce                           score  89 Excellent  Satisfied    tip  243  | There was no sauce.
+cheese x0.5                        score  97 Perfect    Delighted    tip  405  | Not enough cheese.
+cheese x0.75                       score  99 Perfect    Delighted    tip  405  | 
+cheese x1.5                        score  97 Perfect    Delighted    tip  405  | Too much cheese.
+cheese x2                          score  94 Perfect    Delighted    tip  405  | Too much cheese.
+no cheese                          score  87 Excellent  Satisfied    tip  243  | There was no cheese.
+a quarter of toppings missing      score  96 Perfect    Delighted    tip  405  | The toppings were bunched on one side.
+half the toppings missing          score  69 Acceptable Disappointed tip   67  | Topping amounts were off.
+no toppings                        score  69 Acceptable Disappointed tip   67  | The pepperoni was missing.
+bake -12 s from perfect            score  85 Excellent  Satisfied    tip  243  | It needed longer in the oven.
+bake -8 s from perfect             score  92 Perfect    Delighted    tip  405  | It needed longer in the oven.
+bake -5 s from perfect             score  97 Perfect    Delighted    tip  405  | It needed longer in the oven.
+bake -3 s from perfect             score 100 Perfect    Delighted    tip  405  | 
+bake +3 s from perfect             score 100 Perfect    Delighted    tip  405  | 
+bake +5 s from perfect             score  97 Perfect    Delighted    tip  405  | It was overcooked.
+bake +8 s from perfect             score  92 Perfect    Delighted    tip  405  | It was overcooked.
+bake +12 s from perfect            score  85 Excellent  Satisfied    tip  243  | It was overcooked.
+bake +25 s from perfect            score  40 Poor       Refused      tip    0  | It's burnt.
+not cut at all                     score  64 Acceptable Disappointed tip   67  | You didn't even slice it. Do I gnaw it like a wheel?
+one cut short                      score  80 Good       Satisfied    tip  243  | I asked for 8 slices and got 6. Did your arm get tired?
+tray instead of box                score  97 Perfect    Delighted    tip  405  | I ordered takeout!
+box one size up                    score  84 Good       Satisfied    tip  243  | The box was too big. It slid all over.
+box one size down                  score  54 Acceptable Angry        tip    0  | It didn't fit the box. The pizza got squeezed.
+ticket not stuck on                score  99 Perfect    Delighted    tip  405  | 
+took twice the par time            score  96 Perfect    Delighted    tip  405  | That took a while.
+
+== one mistake at a time: supreme@large (price 1900) ==
+nothing wrong                      score 100 Perfect    Delighted    tip  570  | 
+dough size x0.95                   score  99 Perfect    Delighted    tip  570  | 
+dough size x0.9                    score  90 Perfect    Satisfied    tip  342  | The pizza was too small. / The cheese ran onto the crust. / The sauce ran onto the crust.
+dough size x0.85                   score  81 Good       Satisfied    tip  342  | The pizza was too small. / The cheese ran onto the crust. / The sauce ran onto the crust.
+dough size x1.1                    score  96 Perfect    Delighted    tip  570  | The pizza was too big.
+roundness 0.90                     score  98 Perfect    Delighted    tip  570  | The dough was lopsided.
+one tear                           score  96 Perfect    Delighted    tip  570  | The dough was torn.
+sauce x0.5                         score  97 Perfect    Delighted    tip  570  | Not enough sauce.
+sauce x0.75                        score  99 Perfect    Delighted    tip  570  | 
+sauce x1.25                        score  99 Perfect    Delighted    tip  570  | 
+sauce x1.5                         score  97 Perfect    Delighted    tip  570  | Too much sauce.
+sauce x2                           score  95 Perfect    Delighted    tip  570  | Too much sauce.
+sauce only to 85% of the radius    score  95 Perfect    Delighted    tip  570  | Not enough sauce.
+sauce half the pizza               score  92 Perfect    Delighted    tip  570  | Not enough sauce.
+no sauce                           score  89 Excellent  Satisfied    tip  342  | There was no sauce.
+cheese x0.5                        score  97 Perfect    Delighted    tip  570  | Not enough cheese.
+cheese x0.75                       score  99 Perfect    Delighted    tip  570  | 
+cheese x1.5                        score  97 Perfect    Delighted    tip  570  | Too much cheese.
+cheese x2                          score  94 Perfect    Delighted    tip  570  | Too much cheese.
+no cheese                          score  87 Excellent  Satisfied    tip  342  | There was no cheese.
+a quarter of toppings missing      score  96 Perfect    Delighted    tip  570  | The toppings were bunched on one side.
+half the toppings missing          score  69 Acceptable Disappointed tip   95  | Topping amounts were off.
+no toppings                        score  69 Acceptable Disappointed tip   95  | The green pepper was missing.
+bake -12 s from perfect            score  85 Excellent  Satisfied    tip  342  | It needed longer in the oven.
+bake -8 s from perfect             score  92 Perfect    Delighted    tip  570  | It needed longer in the oven.
+bake -5 s from perfect             score  97 Perfect    Delighted    tip  570  | It needed longer in the oven.
+bake -3 s from perfect             score 100 Perfect    Delighted    tip  570  | 
+bake +3 s from perfect             score 100 Perfect    Delighted    tip  570  | 
+bake +5 s from perfect             score  97 Perfect    Delighted    tip  570  | It was overcooked.
+bake +8 s from perfect             score  92 Perfect    Delighted    tip  570  | It was overcooked.
+bake +12 s from perfect            score  85 Excellent  Satisfied    tip  342  | It was overcooked.
+bake +25 s from perfect            score  40 Poor       Refused      tip    0  | It's burnt.
+not cut at all                     score  64 Acceptable Disappointed tip   95  | You didn't even slice it. Do I gnaw it like a wheel?
+one cut short                      score  80 Good       Satisfied    tip  342  | I asked for 8 slices and got 6. Did your arm get tired?
+tray instead of box                score  97 Perfect    Delighted    tip  570  | I ordered takeout!
+box one size up                    score 100 Perfect    Delighted    tip  570  | 
+box one size down                  score  54 Acceptable Angry        tip    0  | It didn't fit the box. The pizza got squeezed.
+ticket not stuck on                score  99 Perfect    Delighted    tip  570  | 
+took twice the par time            score  96 Perfect    Delighted    tip  570  | That took a while.
+
+== doing nothing ==
+1-5   Your first cheese pizza      empty board handed over: passed=True refused=0/1 take-home 2460c xp 140
+1-6   First shift                  empty board handed over: passed=True refused=0/2 take-home 2527c xp 142
+2-2   Mushroom orders              empty board handed over: passed=True refused=0/3 take-home 3324c xp 184
+3-1   Two at once                  empty board handed over: passed=False refused=4/4 take-home 700c xp 0
+4-1   Friday night                 empty board handed over: passed=False refused=5/5 take-home 700c xp 0
+6-1   Running the rail             empty board handed over: passed=False refused=6/6 take-home 700c xp 0
+7-3   Office order                 empty board handed over: passed=False refused=6/6 take-home 700c xp 0
+10-3  Stadium catering             empty board handed over: passed=False refused=9/9 take-home 700c xp 0
+
+== replaying a finished shift, played well (second time round) ==
+10-4 County pizza fair             reward+bonus+tips 26532c = 6633c an order (wage not counted)
+10-5 Pizza empire                  reward+bonus+tips 27956c = 5591c an order (wage not counted)
+9-3 Critic returns                 reward+bonus+tips 10734c = 3578c an order (wage not counted)
+5-3 The supreme test               reward+bonus+tips 5600c = 2800c an order (wage not counted)
+5-2 Half and half                  reward+bonus+tips 5487c = 2744c an order (wage not counted)
+9-2 Premium night                  reward+bonus+tips 9940c = 2485c an order (wage not counted)
+
+== staff: change in a day's profit (bare shop, $60 of own sales, quality 0.9) ==
+Busboy             skill 1: -800c a day (wage 800c)
+Busboy             skill 2: -1600c a day (wage 1600c)
+Busboy             skill 3: -2400c a day (wage 2400c)
+Kitchen assistant  skill 1: -1200c a day (wage 1200c)
+Kitchen assistant  skill 2: -2400c a day (wage 2400c)
+Kitchen assistant  skill 3: -3600c a day (wage 3600c)
+Oven hand          skill 1: -1200c a day (wage 1200c)
+Oven hand          skill 2: -2400c a day (wage 2400c)
+Oven hand          skill 3: -3600c a day (wage 3600c)
+Cashier            skill 1: -1400c a day (wage 1400c)
+Cashier            skill 2: -2800c a day (wage 2800c)
+Cashier            skill 3: -4200c a day (wage 4200c)
+Pizza maker        skill 1: 1200c a day (wage 3000c)
+Pizza maker        skill 2: 2400c a day (wage 6000c)
+Pizza maker        skill 3: 3600c a day (wage 9000c)
+Delivery driver    skill 1: 600c a day (wage 2200c)
+Delivery driver    skill 2: 1200c a day (wage 4400c)
+Delivery driver    skill 3: 1800c a day (wage 6600c)
+Shift manager      skill 1: -2166c a day (wage 4000c)
+Shift manager      skill 2: -6166c a day (wage 8000c)
+Shift manager      skill 3: -10166c a day (wage 12000c)
+
+== decor: extra profit a day bought on its own, and days to pay back ==
+Checkerboard tile            cost 8000c  +0c a day  pays back in never
+Oak plank floor              cost 22000c  +315c a day  pays back in 70
+Exposed brick                cost 12000c  +315c a day  pays back in 38
+Cream paint and wainscot     cost 9000c  +0c a day  pays back in never
+Copper pendant lamps         cost 11000c  +315c a day  pays back in 35
+Neon window sign             cost 20000c  +315c a day  pays back in 63
+Red vinyl booths             cost 30000c  +6300c a day  pays back in 5
+Four more tables             cost 18000c  +3780c a day  pays back in 5
+Printed boxes with your name cost 9000c  +315c a day  pays back in 29
+Matching shirts and caps     cost 12000c  +0c a day  pays back in never
+Two arcade cabinets          cost 45000c  +630c a day  pays back in 71
+Copper vent hood             cost 26000c  +315c a day  pays back in 83

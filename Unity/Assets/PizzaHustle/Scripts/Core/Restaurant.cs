@@ -19,7 +19,7 @@ namespace PizzaHustle
     public static class Restaurant
     {
         public const int PriceCents = 120000, NeedsRank = 7;
-        public static readonly string[] Names = { "Slice of Home", "Sunset Pizza Co.", "The Brick Peel", "Corner Pie", "Mama Vee's", "Night Owl Pizza", "Desert Crust", "Two Boot Alley Pies" };
+        public static readonly string[] Names = { "Nino's Pizza", "Slice of Home", "Sunset Pizza Co.", "The Brick Peel", "Corner Pie", "Mama Vee's", "Night Owl Pizza", "Desert Crust", "Two Boot Alley Pies" };
 
         static Decor D(string id, string group, string name, int dollars, int seats, int charm, int color = 0) => new() { id = id, group = group, name = name, cents = dollars * 100, seats = seats, charm = charm, color = color };
 
@@ -37,13 +37,13 @@ namespace PizzaHustle
 
         public static readonly List<Staff> People = new()
         {
-            S("busboy", "Busboy", 40, 8, 5, "Clean tables: customers wait 10% longer."),
-            S("helper", "Kitchen assistant", 80, 12, 5, "Stretches the dough for you on your shifts."),
+            S("busboy", "Busboy", 40, 8, 5, "Clears tables: 3 more seats a level, and customers wait 10% longer."),
+            S("helper", "Kitchen assistant", 80, 12, 5, "Skill 1 stretches your dough, 2 also sauces it, 3 adds the cheese."),
             S("oven", "Oven hand", 90, 12, 5, "Takes pizzas out for you. A green one leaves some in too long; a fully trained one never does."),
-            S("cashier", "Cashier", 100, 14, 6, "+10% tips."),
+            S("cashier", "Cashier", 100, 6, 6, "+25% tips a level."),
             S("maker", "Pizza maker", 260, 30, 7, "Bakes extra orders that sell while you work."),
             S("driver", "Delivery driver", 200, 22, 7, "Adds delivery sales every day."),
-            S("manager", "Shift manager", 400, 40, 8, "Cuts daily running costs by a third."),
+            S("manager", "Shift manager", 150, 6, 8, "Cuts daily running costs by a quarter a level."),
         };
 
         /// <summary>Skill 1-3 is stored as repeats of the id in the save.</summary>
@@ -79,7 +79,7 @@ namespace PizzaHustle
             return true;
         }
 
-        public static int Seats(SaveData s) { int n = 8; foreach (var d in Catalog) if (s.decor.Contains(d.id)) n += d.seats; return n; }
+        public static int Seats(SaveData s) { int n = 8; foreach (var d in Catalog) if (s.decor.Contains(d.id)) n += d.seats; return n + 3 * Skill(s, "busboy"); }
         public static int Charm(SaveData s) { int n = 0; foreach (var d in Catalog) if (s.decor.Contains(d.id)) n += d.charm; return n; }
 
         public struct Books { public int sales, ingredients, wages, rent, utilities, repairs; public int Profit => sales - ingredients - wages - rent - utilities - repairs; }
@@ -96,7 +96,8 @@ namespace PizzaHustle
             foreach (var p in People) b.wages += p.wageCents * Skill(s, p.id);
             b.rent = 4000; b.utilities = 1500;
             b.repairs = s.days % 7 == 6 ? 2500 : 0;
-            if (Skill(s, "manager") > 0) { b.rent = b.rent * 2 / 3; b.utilities = b.utilities * 2 / 3; b.repairs = b.repairs * 2 / 3; }
+            int kept = 4 - Skill(s, "manager");
+            b.rent = b.rent * kept / 4; b.utilities = b.utilities * kept / 4; b.repairs = b.repairs * kept / 4;
             return b;
         }
     }

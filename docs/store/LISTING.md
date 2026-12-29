@@ -23,7 +23,7 @@ Make every pizza by hand. Read the ticket, shape the crust, spread the sauce and
 
 Pick a box that fits, slice the pizza, stick on the ticket and hand it over. Then see what your customer thought of it, and what they tipped.
 
-Work your way up from the first shift through a full career, buy better equipment and one day open a place of your own. Replay any mission to improve your score, or jump into Open Shift for a fresh set of tickets.
+Work your way up from the first shift through a full career, buy better equipment and one day buy Nino's old shop. Replay any mission to improve your score, or jump into Open Shift for a fresh set of tickets.
 
 No account, no ads and no purchases inside the game.
 

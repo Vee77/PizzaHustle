@@ -38,13 +38,15 @@ namespace PizzaHustle
             {
                 title = _save.ownsShop ? _save.shopName.ToUpperInvariant() : "PIZZA HUSTLE",
                 purse = $"{Career.Ranks[_save.rank].title}  •  {Career.Money(_save.cents)}",
-                note = _save.ownsShop ? _save.shopName : _save.shifts == 0 && _save.done.Count == 0 ? "Your first day. The dough is waiting." : $"Shift {_save.shifts + 1}. {_save.orders} pizzas served so far.",
+                note = _save.ownsShop ? _save.shopName : _save.shifts == 0 && _save.done.Count == 0 ? "Your first day. The dough is waiting." : $"Shift {_save.shifts + 1}. {_save.orders} pizza{(_save.orders == 1 ? "" : "s")} served so far.",
             };
             var next = Missions.Next(_save);
             void Tile(string title, int icon, Action act, string sub = "", bool enabled = true) => p.tiles.Add(new Tile { title = title, icon = icon, act = act, sub = sub, enabled = enabled });
-            Tile("Campaign", Art.Talk, next != null ? () => Begin(next) : () => ShowMissions(1), next != null ? next.title : "Every mission done", true);
+            Tile("Campaign", Art.Talk, next != null ? () => Begin(next) : EndingDue ? StartEnding : () => ShowMissions(1), next != null ? next.title : "Every mission done", true);
             bool open = _save.done.Count >= 6 || _save.shifts >= 2;
-            Tile("Open shift", Art.Clock, () => StartShift(null), open ? "Tickets, tips and wages" : "Opens after six missions", open);
+            // a shift set down half way takes this place until it is finished or left
+            if (_save.live != null && _save.live.On) Tile("Continue your shift", Art.Clock, ResumeShift, "Pick up where you left off");
+            else Tile("Open shift", Art.Clock, () => StartShift(null), open ? "Tickets, tips and wages" : "Opens after six missions", open);
             Tile("Missions", Art.Lease, () => ShowMissions(next?.chapter ?? 1));
             Tile("Career", Art.Card, ShowCareer);
             Tile("Shop", Art.Cart, () => ShowShop(_shopGroup));
@@ -60,7 +62,7 @@ namespace PizzaHustle
         {
             if (_save.rank + 1 >= Career.Ranks.Length) return "Top of the ladder.";
             var n = Career.Ranks[_save.rank + 1];
-            return $"Next: {n.title}. XP {_save.xp}/{n.xp}, missions {_save.done.Count}/{n.missions}" + (_save.rank + 1 >= 8 && !_save.ownsShop ? ", and your own restaurant" : "");
+            return $"Next: {n.title}. XP {_save.xp}/{n.xp}, missions {_save.done.Count}/{n.missions}" + (_save.rank + 1 >= 8 && !_save.ownsShop ? ", and Nino's shop" : "");
         }
 
         public void ShowCareer()
@@ -106,10 +108,11 @@ namespace PizzaHustle
         /// <summary>Sends the player where a mission happens.</summary>
         public void Begin(Mission m)
         {
+            if (Unopened(m)) { _talk = 0; Opening(m); return; }
             switch (m.task)
             {
                 case Task.Shift: StartShift(m); break;
-                case Task.Talk: _talk = 0; Talk(m); break;
+                case Task.Talk: _talk = 0; Opening(m); break;
                 case Task.Buy:
                 case Task.OwnShop:
                     if (Missions.Satisfied(_save, m)) CompleteJob(m);
@@ -118,31 +121,6 @@ namespace PizzaHustle
                     break;
                 default: StartChore(m); break;
             }
-        }
-
-        static readonly string[] Welcome =
-        {
-            "You're the new busboy? Good. I'm Nino. Welcome to Nino's Pizza.",
-            "Rule one. Watch their face when they open the box. You'll know how you did.",
-            "Rule two. Clean as you go. A sticky table costs me a regular.",
-            "Keep your head down and your dough round. One day you might run this place. Now grab a rag.",
-        };
-
-        void Talk(Mission m)
-        {
-            // Nino meets you at the door, then shows you round
-            if (!_save.ownsShop) StandIn(_talk > 0);
-            var p = Sheet("NINO, THE MANAGER", Welcome[_talk]);
-            p.overKitchen = !_save.ownsShop;
-            p.dim = 0.3f;
-            p.purse = "";
-            p.face = Portraits.Face("Nino the manager", _talk == 1 ? Mood.Disappointed : Mood.Satisfied);
-            p.foot.Add((_talk + 1 < Welcome.Length ? "Next" : "Yes, boss", () =>
-            {
-                if (++_talk < Welcome.Length) Talk(m);
-                else CompleteJob(m);
-            }));
-            Show(p);
         }
 
         /// <summary>The notice before a shift. The clocks start when the player does.</summary>
@@ -187,6 +165,7 @@ namespace PizzaHustle
         void After(Page p)
         {
             var next = Missions.Next(_save);
+            if (EndingDue) { p.foot.Add(("Nino wants a word", StartEnding)); return; }
             p.foot.Add(("Main menu", Door));
             if (next != null) p.foot.Add(("Next mission", () => Begin(next)));
         }
@@ -199,6 +178,8 @@ namespace PizzaHustle
             var r = shift.ClockOut(_save);
             Keep();
             _shift = null;
+            _save.live = new ShiftState();
+            Keep();
             ClearKitchen();
             Stage = Stage.Door;
             FrontView();
@@ -206,15 +187,81 @@ namespace PizzaHustle
             _sound.Play(r.promotions.Count > 0 ? Sfx.Fanfare : r.passed ? Sfx.Register : Sfx.Bad);
             var m = shift.mission;
             var p = Sheet(m == null ? "CLOSING TIME" : r.passed ? "MISSION COMPLETE" : "NOT THIS TIME",
-                m == null ? "" : r.passed ? $"{m.title}  {new string('★', r.stars)}" : $"{m.title}: {m.GoalText()}. Have another go.");
-            p.Add("The shift", $"Served {shift.served} · perfect {shift.perfects} · refused {shift.refused} · walked out {shift.walked}\nAverage score {shift.Average} · time {(int)shift.seconds / 60}:{(int)shift.seconds % 60:00}");
+                m == null ? "" : r.passed ? $"Chapter {m.chapter}: {m.title}  {new string('★', r.stars)}" : $"{m.title}: {m.GoalText()}. You keep your pay and tips.");
+            p.Add("Next", NextGoal(m, shift, r.passed), null, null, true, true);
+            p.Add("The shift", $"Served {shift.served} · {(m != null && m.goal == Goal.Perfects ? m.Bar + "+ orders" : "perfect")} {shift.perfects} · refused {shift.refused} · walked out {shift.walked}\nAverage score {shift.Average}{(BackToBacks > 0 ? $" · back to back {BackToBacks}" : "")} · time {(int)shift.seconds / 60}:{(int)shift.seconds % 60:00}");
             p.Add($"Take home {Career.Money(r.total)}", $"Wage {Career.Money(r.wage)} · tips {Career.Money(shift.tipCents)} · mission {Career.Money(r.reward)} · bonus {Career.Money(r.bonus)}\n+{r.xp} XP", null, null, true, true);
             if (r.books is Restaurant.Books b)
                 p.Add($"{_save.shopName}: profit {Career.Money(b.Profit)}", $"Sales {Career.Money(b.sales)} · food {Career.Money(b.ingredients)} · wages {Career.Money(b.wages)}\nRent {Career.Money(b.rent)} · utilities {Career.Money(b.utilities)} · repairs {Career.Money(b.repairs)}");
             News(p, r.promotions, r.achievements);
             if (shift.ev != null && shift.ev.discount > 0f) p.Add("Equipment sale", "20% off in the shop until your next shift ends.");
+            if (m != null && !r.passed && _save.CanPass(m.id))
+                p.Add("Nino: \"Good enough. Move on.\"", "Take 1 star and the experience. No mission pay.", "Pass it", () => PassAnyway(m), true, true);
             if (m != null && !r.passed) { p.foot.Add(("Main menu", Door)); p.foot.Add(("Try again", () => StartShift(m))); }
             else After(p);
+            Show(p);
+        }
+
+        // one reason to play on: how close a miss was, or what is nearly in reach
+        string NextGoal(Mission m, Shift shift, bool passed)
+        {
+            if (m != null && !passed)
+                return m.goal switch
+                {
+                    Goal.Average => $"You averaged {shift.Average}. {m.target} passes it.",
+                    Goal.Perfects => $"{shift.perfects} of {m.target} orders at {m.Bar}+. Once more?",
+                    Goal.Streak => $"Best run {shift.bestRun} of {m.target} at {m.Bar}+. Once more?",
+                    Goal.Tips => $"{Career.Money(shift.tipCents)} in tips. {Career.Money(Math.Max(0, m.target - shift.tipCents))} more passes it.",
+                    _ => "Close. Try it again."
+                };
+            Upgrade next = null;
+            foreach (var u in Shop.All)
+            {
+                string why = Shop.Blocked(_save, u, _save.discount);
+                if ((why == null || why == "Not enough money") && (next == null || u.cents < next.cents)) next = u;
+            }
+            if (next != null)
+            {
+                int gap = Shop.Price(next, _save.discount) - _save.cents;
+                return gap <= 0 ? $"You can afford the {next.name}. It is in the equipment shop." : $"{Career.Money(gap)} more buys the {next.name}.";
+            }
+            if (_save.rank + 1 < Career.Ranks.Length)
+            {
+                var rank = Career.Ranks[_save.rank + 1];
+                int jobs = Math.Max(0, rank.missions - _save.done.Count), xp = Math.Max(0, rank.xp - _save.xp);
+                return jobs > 0 ? $"{jobs} more job{(jobs > 1 ? "s" : "")} to {rank.title}." : $"{xp} more XP to {rank.title}.";
+            }
+            var job = Missions.Next(_save);
+            return job != null ? $"Next job: {job.title}." : "Go back for any star you missed.";
+        }
+
+        public void ResumeShift()
+        {
+            if (_save.live == null || !_save.live.On) return;
+            var state = _save.live;
+            ClearKitchen();
+            _perks = Shop.PerksOf(_save);
+            _shift = Shift.Restore(_save, state, _rng, _perks);
+            _greens = 0; BackToBacks = 0;
+            Stage = Stage.Door;
+            FrontView();
+            Bare();
+            Briefing(NewOrder);
+        }
+
+        void PassAnyway(Mission m)
+        {
+            if (!_save.CanPass(m.id)) return;
+            _save.Complete(m.id, 1);
+            _save.xp += m.rewardXp;
+            var promos = Career.Promote(_save);
+            var awards = Achievements.Check(_save);
+            Keep();
+            _sound.Play(promos.Count > 0 ? Sfx.Fanfare : Sfx.Register);
+            var p = Sheet("MOVING ON", m.title);
+            p.Add($"+{m.rewardXp} XP", "You can come back for more stars whenever you like.", null, null, true, true);
+            News(p, promos, awards);
+            After(p);
             Show(p);
         }
 
@@ -223,7 +270,7 @@ namespace PizzaHustle
             var p = Sheet("PAUSED", "Clocks and ovens are stopped.");
             p.overKitchen = true;
             p.Add("Sound", _save.muted ? "Muted" : "On", _save.muted ? "Unmute" : "Mute", () => { _save.muted = !_save.muted; ApplyVolume(); Keep(); PauseMenu(); });
-            p.foot.Add(("Leave the shift", Door));
+            p.foot.Add(("Leave the shift", () => { _shift = null; _save.live = new ShiftState(); Keep(); Door(); }));
             p.foot.Add(("Back to work", _screens.Close));
             Show(p);
         }
@@ -326,12 +373,12 @@ namespace PizzaHustle
         {
             if (_nameDraft.Length == 0) _nameDraft = Restaurant.Names[0];
             bool rank = _save.rank >= Restaurant.NeedsRank, money = _save.cents >= Restaurant.PriceCents;
-            var p = Sheet("A PLACE OF YOUR OWN", "A small storefront on the corner, lease and keys.");
-            p.Add("Nino's Pizza", "Where you work until you have a place of your own.", "Look around", () => Visit(false));
+            var p = Sheet("NINO'S SHOP", "Nino will sell: the sign, the oven and the keys.");
+            p.Add("Nino's Pizza", "Where you learned the trade.", "Look around", () => Visit(false));
             p.field = _nameDraft;
             p.typed = v => _nameDraft = v;
-            p.Add(Career.Money(Restaurant.PriceCents) + " to sign", !rank ? $"The bank wants a {Career.Ranks[Restaurant.NeedsRank].title} at least." : !money ? $"You have {Career.Money(_save.cents)}." : "Name it above, then sign.",
-                "Sign the lease", () => BuyShop(_nameDraft), rank && money, rank && money);
+            p.Add(Career.Money(Restaurant.PriceCents) + " to buy it", !rank ? $"The bank wants a {Career.Ranks[Restaurant.NeedsRank].title} at least." : !money ? $"You have {Career.Money(_save.cents)}." : "Keep his name or pick your own.",
+                "Buy the shop", () => BuyShop(_nameDraft), rank && money, rank && money);
             foreach (var n in Restaurant.Names) { var name = n; p.Add(n, "", "Use this name", () => { _nameDraft = name; Again(ShowRestaurant); }, true, n == _nameDraft); }
             // hired hands can be taken on for shifts before owning
             if (_save.rank >= 5) StaffRows(p);
@@ -426,7 +473,68 @@ namespace PizzaHustle
             Bare();
             bool own = _save.ownsShop;
             _hud.Stage(own ? (inside ? "Your dining room" : _save.shopName) : "Nino's Pizza", "");
-            _hud.Buttons((inside ? "Outside" : "Inside", () => Visit(!inside)), ("Back", () => { FrontView(); Bare(); ShowRestaurant(); }));
+            System.Action back = () => { FrontView(); Bare(); ShowRestaurant(); };
+            if (own && inside)
+            {
+                _hud.Stage("", "");
+                _hud.Buttons();
+                PictureRoom(() => Visit(false), back);
+            }
+            else _hud.Buttons((inside ? "Outside" : "Inside", () => Visit(!inside)), ("Back", back));
+        }
+
+        // your dining room is a painted picture; the signs in it are the buttons
+        GameObject _room;
+
+        void PictureRoom(System.Action outside, System.Action back)
+        {
+            var art = Resources.Load<Texture2D>("UI/Openings/dining_room");
+            if (!art) { Debug.LogError("PHART missing dining_room"); return; }
+            _room = new GameObject("room picture");
+            var canvas = _room.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 5;
+            _room.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+            var dark = Art.Flat(_room.transform, new Color(0.07f, 0.045f, 0.035f, 1f)).In();
+            dark.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
+            var picture = Art.Node("picture", _room.transform).gameObject.AddComponent<UnityEngine.UI.RawImage>();
+            picture.texture = art;
+            var fit = picture.gameObject.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            fit.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent;
+            fit.aspectRatio = (float)art.width / art.height;
+
+            // places are given in the picture's own pixels, measured from its top left
+            RectTransform Spot(string name, float x0, float y0, float x1, float y1)
+            {
+                var r = Art.Node(name, picture.transform);
+                r.anchorMin = new Vector2(x0 / 1844f, 1f - y1 / 853f);
+                r.anchorMax = new Vector2(x1 / 1844f, 1f - y0 / 853f);
+                r.offsetMin = r.offsetMax = Vector2.zero;
+                return r;
+            }
+            void Sign(string name, float x0, float y0, float x1, float y1, System.Action act)
+            {
+                var hit = Spot(name, x0, y0, x1, y1).gameObject.AddComponent<UnityEngine.UI.Image>();
+                hit.color = Color.clear;
+                hit.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() => act());
+            }
+            Sign("Back", 20, 5, 230, 90, back);
+            Sign("Outside", 1575, 5, 1820, 90, outside);
+
+            // the board over the kitchen says Nino's; a renamed shop has its own name painted over it
+            if (_save.shopName == "Nino's Pizza") return;
+            var board = Spot("board", 768, 128, 1296, 197);
+            board.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(0.87f, 0.81f, 0.68f);
+            var words = Art.Words(board, Art.Sign, 60, new Color(0.55f, 0.07f, 0.05f), TextAnchor.MiddleCenter, _save.shopName.ToUpperInvariant());
+            words.rectTransform.In();
+            // one line, as tall as the board and shrunk until a long name fits across it
+            words.resizeTextForBestFit = false;
+            words.horizontalOverflow = HorizontalWrapMode.Overflow;
+            words.verticalOverflow = VerticalWrapMode.Overflow;
+            Canvas.ForceUpdateCanvases();
+            var size = board.rect.size;
+            words.fontSize = Mathf.Max(8, Mathf.RoundToInt(size.y * 0.68f));
+            if (words.preferredWidth > size.x * 0.92f) words.fontSize = Mathf.RoundToInt(words.fontSize * size.x * 0.92f / words.preferredWidth);
         }
 
         // builds the place and points the camera at it
@@ -448,6 +556,7 @@ namespace PizzaHustle
 
         void LeavePlace()
         {
+            if (_room) { _room.SetActive(false); Destroy(_room); _room = null; }
             if (!_place) return;
             _place.gameObject.SetActive(false);
             Destroy(_place.gameObject);

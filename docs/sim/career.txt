@@ -1,0 +1,111 @@
+Pizza Hustle career simulation, 40 careers per row. A job is given up as STUCK after 12 tries.
+The money, scoring, missions and promotions are the game's own. The players' sloppiness and speed are guesses.
+
+=== THE GAME AS IT IS NOW ===
+
+-- weak player, buys only what jobs require
+   average score 72  ·  shifts to finish 104 (of them extra open shifts for money or rank 0.0)
+   money at the end $7446  ·  earned in all $9038  ·  refused 3.5  walkouts 9.3
+   owner days that lost money 0.1 of 27  ·  lowest cash as owner $2841
+   most failed (average failed tries): 4-6 Promotion shift 2.0; 6-5 Reputation night 2.0; 6-6 Game day 2.0; 7-6 Manager's exam 2.0; 8-4 Your menu 2.0; 8-5 First payroll 2.0
+   stuck (careers out of 40): none
+   income: wage $1689  tips $564  mission $1225  bonus $1  restaurant profit $3080  ·  per shift $87.0  per order $21.6
+   shifts per chapter: 1:2 2:12 3:13 4:13 5:14 6:14 7:9 8:7 9:9 10:11
+   money after chapter: 1:$129 2:$512 3:$956 4:$1613 5:$2323 6:$3156 7:$3741 8:$3114 9:$5085 10:$7446
+
+-- weak player, buys everything it can
+   average score 75  ·  shifts to finish 95 (of them extra open shifts for money or rank 3.1)
+   money at the end $4348  ·  earned in all $15488  ·  refused 3.4  walkouts 0.0
+   owner days that lost money 0.0 of 27  ·  lowest cash as owner $69
+   most failed (average failed tries): 4-6 Promotion shift 2.0; 7-6 Manager's exam 2.0; 9-3 Critic returns 2.0; 10-4 County pizza fair 2.0; 10-5 Pizza empire 2.0; 9-2 Premium night 2.0
+   stuck (careers out of 40): none
+   income: wage $1562  tips $1340  mission $1520  bonus $2  restaurant profit $7904  ·  per shift $162.3  per order $38.3
+   bought at shift: oven2 2, ovenStone 11, ovenDouble 29, ovenPro 47, ovenConveyor 55, ovenBrick 87, counterBig 7, fridgeStation 20, premiumStation 36, cutterPro 2, cutterRocker 16, ladle 2, cheeser 9, peel 3, roller 7, mixer 24, fridge2 7, racks 14, cooler 45
+   shifts per chapter: 1:2 2:10 3:11 4:11 5:11 6:11 7:9 8:10 9:9 10:11
+   money after chapter: 1:$24 2:$56 3:$144 4:$353 5:$408 6:$226 7:$989 8:$33 9:$157 10:$4348
+
+-- average player, buys only what jobs require
+   average score 91  ·  shifts to finish 53 (of them extra open shifts for money or rank 0.0)
+   money at the end $8083  ·  earned in all $9678  ·  refused 0.0  walkouts 0.1
+   owner days that lost money 0.6 of 15  ·  lowest cash as owner $3768
+   most failed (average failed tries): 
+   stuck (careers out of 40): none
+   income: wage $756  tips $1261  mission $2423  bonus $902  restaurant profit $999  ·  per shift $183.4  per order $43.2
+   shifts per chapter: 1:2 2:6 3:6 4:6 5:6 6:7 7:5 8:3 9:6 10:6
+   money after chapter: 1:$151 2:$680 3:$1228 4:$1948 5:$2655 6:$3680 7:$4637 8:$4233 9:$5416 10:$8083
+
+-- average player, buys everything it can
+   average score 93  ·  shifts to finish 51 (of them extra open shifts for money or rank 0.0)
+   money at the end $4364  ·  earned in all $15504  ·  refused 0.0  walkouts 0.0
+   owner days that lost money 0.0 of 14  ·  lowest cash as owner $430
+   most failed (average failed tries): 
+   stuck (careers out of 40): none
+   income: wage $766  tips $2193  mission $2430  bonus $1199  restaurant profit $4681  ·  per shift $302.4  per order $71.1
+   bought at shift: oven2 2, ovenStone 6, ovenDouble 15, ovenPro 28, ovenConveyor 33, ovenBrick 46, counterBig 5, fridgeStation 10, premiumStation 22, cutterPro 2, cutterRocker 9, ladle 2, cheeser 5, peel 2, roller 5, mixer 15, fridge2 5, racks 9, cooler 28
+   shifts per chapter: 1:2 2:6 3:6 4:6 5:6 6:6 7:5 8:3 9:5 10:5
+   money after chapter: 1:$21 2:$285 3:$571 4:$936 5:$1359 6:$1716 7:$2326 8:$59 9:$252 10:$4364
+
+-- strong player, buys only what jobs require
+   average score 99  ·  shifts to finish 50 (of them extra open shifts for money or rank 0.0)
+   money at the end $10473  ·  earned in all $12063  ·  refused 0.0  walkouts 0.0
+   owner days that lost money 0.0 of 13  ·  lowest cash as owner $5477
+   most failed (average failed tries): 
+   stuck (careers out of 40): none
+   income: wage $777  tips $1753  mission $2432  bonus $1516  restaurant profit $1231  ·  per shift $241.1  per order $56.6
+   shifts per chapter: 1:2 2:6 3:6 4:6 5:6 6:6 7:5 8:3 9:5 10:5
+   money after chapter: 1:$179 2:$885 3:$1645 4:$2654 5:$3611 6:$5128 7:$6144 8:$5850 9:$7633 10:$10473
+
+-- strong player, buys everything it can
+   average score 99  ·  shifts to finish 50 (of them extra open shifts for money or rank 0.0)
+   money at the end $6072  ·  earned in all $17212  ·  refused 0.0  walkouts 0.0
+   owner days that lost money 0.0 of 13  ·  lowest cash as owner $452
+   most failed (average failed tries): 
+   stuck (careers out of 40): none
+   income: wage $783  tips $2744  mission $2432  bonus $1516  restaurant profit $4865  ·  per shift $344.2  per order $80.8
+   bought at shift: oven2 2, ovenStone 5, ovenDouble 15, ovenPro 27, ovenConveyor 31, ovenBrick 38, counterBig 5, fridgeStation 9, premiumStation 21, cutterPro 2, cutterRocker 9, ladle 2, cheeser 5, peel 2, roller 5, mixer 15, fridge2 5, racks 9, cooler 27
+   shifts per chapter: 1:2 2:6 3:6 4:6 5:6 6:6 7:5 8:3 9:5 10:5
+   money after chapter: 1:$49 2:$418 3:$828 4:$1270 5:$1816 6:$1850 7:$3160 8:$98 9:$1189 10:$6072
+
+=== TRIAL ONLY: average goals capped at 70 early, 75 middle, 78-80 late; tip goals 40% lower; county fair needs 2 ===
+
+-- weak player, buys only what jobs require
+   average score 72  ·  shifts to finish 90 (of them extra open shifts for money or rank 0.0)
+   money at the end $6474  ·  earned in all $8069  ·  refused 2.9  walkouts 8.2
+   owner days that lost money 0.4 of 25  ·  lowest cash as owner $2745
+   most failed (average failed tries): 6-6 Game day 2.0; 10-4 County pizza fair 2.0; 3-6 Perfect streak 2.0; 5-6 Advanced bake 1.9; 3-5 Against the clock 1.8; 8-5 First payroll 1.8
+   stuck (careers out of 40): none
+
+-- weak player, buys everything it can
+   average score 75  ·  shifts to finish 84 (of them extra open shifts for money or rank 8.6)
+   money at the end $2225  ·  earned in all $13359  ·  refused 3.1  walkouts 0.1
+   owner days that lost money 0.0 of 22  ·  lowest cash as owner $85
+   most failed (average failed tries): 10-4 County pizza fair 1.9; 10-5 Pizza empire 1.7; 3-6 Perfect streak 1.5; 10-1 Second location 1.5; 5-6 Advanced bake 1.3; 9-3 Critic returns 1.3
+   stuck (careers out of 40): none
+
+-- average player, buys only what jobs require
+   average score 91  ·  shifts to finish 50 (of them extra open shifts for money or rank 0.0)
+   money at the end $7571  ·  earned in all $9161  ·  refused 0.0  walkouts 0.2
+   owner days that lost money 0.0 of 13  ·  lowest cash as owner $3667
+   most failed (average failed tries): 
+   stuck (careers out of 40): none
+
+-- average player, buys everything it can
+   average score 93  ·  shifts to finish 50 (of them extra open shifts for money or rank 0.0)
+   money at the end $3830  ·  earned in all $14970  ·  refused 0.0  walkouts 0.0
+   owner days that lost money 0.0 of 13  ·  lowest cash as owner $488
+   most failed (average failed tries): 
+   stuck (careers out of 40): none
+
+-- strong player, buys only what jobs require
+   average score 99  ·  shifts to finish 50 (of them extra open shifts for money or rank 0.0)
+   money at the end $10466  ·  earned in all $12056  ·  refused 0.0  walkouts 0.0
+   owner days that lost money 0.0 of 13  ·  lowest cash as owner $5477
+   most failed (average failed tries): 
+   stuck (careers out of 40): none
+
+-- strong player, buys everything it can
+   average score 99  ·  shifts to finish 50 (of them extra open shifts for money or rank 0.0)
+   money at the end $6072  ·  earned in all $17212  ·  refused 0.0  walkouts 0.0
+   owner days that lost money 0.0 of 13  ·  lowest cash as owner $452
+   most failed (average failed tries): 
+   stuck (careers out of 40): none

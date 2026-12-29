@@ -171,7 +171,7 @@ namespace PizzaHustle
             // the steel table in front
             Box(_steel, 0, Table - Floor - 0.02f, Front - 0.22f, Wide + 0.10f, 0.04f, 0.42f);
             // side counter with the oil and the shakers
-            Box(_steel, -0.76f, Table - Floor - 0.035f, Front - 0.08f, 0.22f, 0.04f, 0.36f);
+            Box(_steel, -0.73f, Table - Floor - 0.035f, Front - 0.08f, 0.32f, 0.04f, 0.36f);
             Props.OilBottle(_root, new Vector3(X - 0.70f, Table - 0.015f, Front));
             var flakes = Look.Painted(128, (u, v) => Look.Hash((int)(u * 40), (int)(v * 40)) > 0.75f ? Look.Hex(0xd9a441) : Color.Lerp(Look.Hex(0x7a1408), Look.Hex(0xc23a1c), Look.Noise(u * 30, v * 30)), (u, v) => Look.Fbm(u * 30f, v * 30f), 3f, 0.7f);
             var parmesan = Look.Painted(128, (u, v) => Color.Lerp(Look.Hex(0xd8c48c), Look.Hex(0xf2e4b4), Look.Noise(u * 40, v * 40)), (u, v) => Look.Fbm(u * 30f, v * 30f), 3f, 0.7f);
@@ -191,9 +191,10 @@ namespace PizzaHustle
                 int a = (int)(u * 8) % 2, b = (int)(v * 16) % 2;
                 return a + b == 2 ? Look.Hex(0x9c1c18) : a + b == 1 ? Look.Hex(0xc9736b) : Look.Hex(0xefe4d0);
             }, (u, v) => Look.Fbm(u * 60f, v * 60f), 1f, 0.05f, 0f, new Vector2(9f, 5f));
-            var towel = Shapes.Box(_root, check, At(0.69f, -0.03f, Front - 0.045f), new Vector3(0.085f, 0.22f, 0.012f), 0.006f);
+            var towel = Shapes.Box(_root, check, At(0.665f, -0.03f, Front - 0.14f), new Vector3(0.085f, 0.22f, 0.012f), 0.006f);
             towel.transform.localRotation = Quaternion.Euler(0, 0, -4f);
-            Box(_chrome, 0.69f, 0.085f, Front - 0.035f, 0.10f, 0.008f, 0.008f);
+            Box(_chrome, 0.665f, 0.085f, Front - 0.13f, 0.10f, 0.008f, 0.008f);
+            Box(_chrome, 0.67f, 0.085f, Front - 0.065f, 0.008f, 0.008f, 0.13f);      // its arm, back to the rack post
             // an old photograph of a main street
             var photo = Look.Painted(256, (u, v) =>
             {

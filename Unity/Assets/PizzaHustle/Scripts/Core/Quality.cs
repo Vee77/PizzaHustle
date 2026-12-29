@@ -75,9 +75,34 @@ namespace PizzaHustle
             if (loose) total = MathF.Min(total - 6f, 84f);
             if (squished) total = MathF.Min(total - 15f, 54f);
 
+            // one step ruined cannot be hidden behind the others (time is left out: slow is not careless)
+            string ruined = null;
+            for (int i = 0; i < 8; i++)
+                // a hand-sprinkled layer is never very even, so sauce and cheese get a little more room
+                if (MathF.Round(parts[i].value * 100f) < (i is 1 or 2 ? 65f : 70f)) { total = MathF.Min(total, 89f); ruined ??= parts[i].fix; }
+            if (pizza.boxed && pizza.plated != order.dineIn) total = MathF.Min(total, 80f);
+            if (Bare(order.sauce, pizza.sauce, r) || Bare(order.cheese, pizza.cheese, r)) total = MathF.Min(total, 69f);
+
+            string heaped = null;
+            foreach (var (layer, amount, name) in new[] { (pizza.sauce, order.sauce, "sauce"), (pizza.cheese, order.cheese, "cheese") })
+            {
+                if (amount == Amount.None || Bare(amount, layer, r)) continue;
+                layer.Measure(r, out float coverage, out _, out _, out _);
+                // only bare dough counts here: an ordinary hand leaves a lumpy layer over about three quarters or more
+                float cap = coverage < 0.45f ? 65f : coverage < 0.65f ? 79f : 100f;
+                if (cap >= 100f) continue;
+                total = MathF.Min(total, cap);
+                heaped ??= coverage < 0.45f ? $"The {name} was all in one spot. Spread it out." : $"Big bare patches. Spread the {name} to the edge.";
+            }
+
             var score = new Score { gripe = gripe, squished = squished, total = Math.Clamp((int)MathF.Round(total), 0, 100) };
-            score.rating = score.total >= 95 ? Rating.Perfect : score.total >= 85 ? Rating.Excellent : score.total >= 70 ? Rating.Good : score.total >= 50 ? Rating.Acceptable : Rating.Poor;
+            score.rating = Grade(score.total);
             string[] names = { "Dough", "Sauce", "Cheese", "Toppings", "Spread", "Bake", "Slices", "Box", "Time" };
+            names[1] += LayerWhy(pizza.sauce, order.sauce, r, parts[1].value);
+            names[2] += LayerWhy(pizza.cheese, order.cheese, r, parts[2].value);
+            string boxWhy = box >= 0.999f ? null : !pizza.boxed ? "never boxed" : pizza.plated != order.dineIn ? "wrong container" : squished || loose ? "wrong size"
+                : order.sauceCup && !pizza.sauceCup ? "no sauce cup" : "no ticket";
+            if (boxWhy != null) names[7] += $" ({boxWhy})";
             for (int i = 0; i < names.Length; i++)
                 if (i != 4 && (i != 3 || order.toppings.Count > 0 || order.otherHalf != null || pizza.pieces.Count > 0))
                 {
@@ -88,12 +113,25 @@ namespace PizzaHustle
             parts.Sort((a, b) => Lost(b).CompareTo(Lost(a)));
             foreach (var p in parts)
                 if (Lost(p) >= 2f && score.feedback.Count < 3) score.feedback.Add(p.fix);
+            // whatever held the grade down has to be said
+            if (ruined != null && !score.feedback.Contains(ruined))
+            {
+                score.feedback.Insert(0, ruined);
+                if (score.feedback.Count > 3) score.feedback.RemoveAt(3);
+            }
+            if (heaped != null)
+            {
+                score.feedback.Insert(0, heaped);
+                if (score.feedback.Count > 3) score.feedback.RemoveAt(3);
+            }
             if (gripe != null)
             {
                 score.feedback.Remove(gripe);
                 score.feedback.Insert(0, gripe);
                 if (score.feedback.Count > 3) score.feedback.RemoveAt(3);
             }
+            // a light packaging slip costs too little to make the list by itself, so say it when there is room
+            if (boxWhy == "no ticket" && score.feedback.Count < 3) score.feedback.Add("The ticket wasn't on the box.");
             if (squished || loose)
             {
                 // say so first, however small a part of the sum it is
@@ -105,6 +143,26 @@ namespace PizzaHustle
             return score;
 
             static float Lost((float weight, float value, string fix) p) => (p.weight == 0f ? 8f : p.weight) * (1f - Math.Clamp(p.value, 0f, 1f));
+        }
+
+        public static Rating Grade(int total) => total >= 90 ? Rating.Perfect : total >= 85 ? Rating.Excellent : total >= 70 ? Rating.Good : total >= 50 ? Rating.Acceptable : Rating.Poor;
+
+        // two words beside a layer's percentage, on the same limits the score uses
+        static string LayerWhy(Spread layer, Amount amount, float radius, float value)
+        {
+            if (value >= 0.92f) return "";
+            layer.Measure(radius, out float coverage, out float mean, out _, out float spill);
+            if (amount == Amount.None) return " (none wanted)";
+            float much = mean / Menu.Depth(amount);
+            return mean < 0.05f ? " (none)" : coverage < 0.45f ? " (all in one spot)" : spill > 0.12f ? " (on the crust)" : much < 0.82f ? " (too little)" : much > 1.18f ? " (too much)" : coverage < 0.92f ? " (bare spots)" : " (patchy)";
+        }
+
+        /// <summary>Asked for, and simply not there.</summary>
+        public static bool Bare(Amount wanted, Spread layer, float radius)
+        {
+            if (wanted == Amount.None) return false;
+            layer.Measure(radius, out _, out float mean, out _, out _);
+            return mean < 0.05f;
         }
 
         /// <summary>Everything up to the oven door, for before there is slicing and boxing.</summary>
@@ -184,7 +242,7 @@ namespace PizzaHustle
         }
 
         /// <summary>1 when each quarter of the pizza holds its share of the pieces.</summary>
-        static float Balance(List<Piece> pieces, float radius)
+        public static float Balance(List<Piece> pieces, float radius)
         {
             var quarter = new int[4];
             int off = 0;

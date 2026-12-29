@@ -5,6 +5,7 @@ using System.Text;
 namespace PizzaHustle
 {
     /// <summary>What the customer asked for: the printed ticket.</summary>
+    [Serializable]
     public class Order
     {
         public int number;

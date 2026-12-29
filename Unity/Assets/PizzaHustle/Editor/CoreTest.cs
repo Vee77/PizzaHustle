@@ -70,6 +70,52 @@ namespace PizzaHustle.EditorTools
             foreach (var m in Missions.All) { ids.Add(m.id); foreach (var spec in m.orders) Order.From(spec, 1, rng, 9); }
             Say($"campaign has {Missions.All.Count} missions with unique ids", ids.Count == Missions.All.Count && Missions.All.Count >= 50);
 
+            Say("goal scores are gentle early and hard late", Missions.All.Find(x => x.id == "2-6").Bar == 80 && Missions.All.Find(x => x.id == "5-6").Bar == 85 && Missions.All.Find(x => x.id == "10-4").Bar == 90);
+
+            var doubled = Make(order); for (int i = 0; i < doubled.sauce.depth.Length; i++) doubled.sauce.depth[i] *= 2f;
+            Check("double sauce is not Perfect", Quality.Judge(order, doubled, 90f).total < 90, Quality.Judge(order, doubled, 90f));
+            var tray = Make(order); tray.plated = true;
+            Check("takeout on a tray is marked down", Quality.Judge(order, tray, 90f).total <= 80, Quality.Judge(order, tray, 90f));
+            var plain = Make(order); Array.Clear(plain.cheese.depth, 0, plain.cheese.depth.Length);
+            Check("no cheese at all is at best acceptable", Quality.Judge(order, plain, 90f).total <= 69, Quality.Judge(order, plain, 90f));
+            var thrice = new SaveData(); thrice.fails.AddRange(new[] { "4-6", "4-6" });
+            bool early = thrice.CanPass("4-6"); thrice.fails.Add("4-6");
+            Say("a job can be passed after three fails, not before", !early && thrice.CanPass("4-6"));
+
+            var hot = new SaveData { clean = 19 };
+            var burner = new Shift(hot, null, rng, Shop.PerksOf(hot));
+            var browned = Make(burner.tickets[0].order); browned.bake = 41f;
+            burner.Serve(hot, burner.tickets[0], browned, default, 1f);
+            Say("an overdone pie is not counted as burnt", hot.burnt == 0 && hot.clean == 20);
+
+            var keeper = new SaveData { rank = 6 };
+            var midway = new Shift(keeper, Missions.All.Find(x => x.id == "4-6"), rng, Shop.PerksOf(keeper));
+            midway.Serve(keeper, midway.tickets[0], Make(midway.tickets[0].order), default, 1f);
+            midway.tickets[1].started = true;
+            keeper.live = midway.Snapshot();
+            var loaded = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(keeper));
+            var resumed = Shift.Restore(loaded, loaded.live, rng, Shop.PerksOf(loaded));
+            Say("a shift comes back where it was left", resumed.served == 1 && resumed.tipCents == midway.tipCents && resumed.tickets.Count == midway.tickets.Count && resumed.mission.id == "4-6"
+                && resumed.Next() != null && resumed.tickets.IndexOf(resumed.Next()) == 1 && resumed.Next().order.Ticket() == midway.tickets[1].order.Ticket());
+            var untied = Make(order); untied.ticketOn = false;
+            var said = Quality.Judge(order, untied, 90f);
+            Check("a missing ticket is named", said.rows.Exists(x => x.part == "Box (no ticket)") && said.feedback.Contains("The ticket wasn't on the box."), said);
+
+            foreach (var (share, most, what) in new[] { (0.35f, 65, "sauce scooped into the middle"), (0.75f, 79, "sauce stopping short of the edge") })
+            {
+                var blob = Make(order);
+                float reach = blob.radius * 0.86f * share;
+                var grid = blob.sauce.depth;
+                for (int j = 0; j < Spread.Size; j++)
+                    for (int i = 0; i < Spread.Size; i++)
+                    {
+                        float x = Spread.Coord(i), y = Spread.Coord(j);
+                        grid[j * Spread.Size + i] = x * x + y * y < reach * reach ? Menu.Depth(order.sauce) / (share * share) : 0f;
+                    }
+                var judged = Quality.Judge(order, blob, 90f);
+                Check(what + " costs real points", judged.total <= most, judged);
+            }
+
             // a whole career, playing every mission well
             var save = new SaveData();
             foreach (var m in Missions.All)
@@ -100,9 +146,10 @@ namespace PizzaHustle.EditorTools
             Say("a challenge pays, then asks for more", c.cents >= 1500 && Challenges.All[0].Target(c) == 20 && Challenges.All[0].Done(c) == 0);
 
             var fresh = new SaveData();
-            var first = new Shift(fresh, Missions.All[4], rng, Shop.PerksOf(fresh));
-            first.Serve(fresh, first.tickets[0], new Pizza(), default, 1f);
-            Say("a beginner is never refused", first.refused == 0);
+            var first = new Shift(fresh, Missions.All.Find(x => x.id == "1-5"), rng, Shop.PerksOf(fresh));
+            var redo = first.Serve(fresh, first.tickets[0], new Pizza(), default, 1f);
+            Say("a beginner's empty pizza is made again, unpaid", redo.redo && first.refused == 0 && first.served == 0 && first.Next() == first.tickets[0] && fresh.cents == 0);
+            Say("the first pizza is the third job, ids unchanged", Missions.All[2].id == "1-5" && Missions.All.Count == 57);
             var late = new Shift(fresh, Missions.All[13], rng, Shop.PerksOf(fresh));
             late.Tick(100000f);
             Say("customers give up after their patience", late.walked == 1);
@@ -172,7 +219,7 @@ namespace PizzaHustle.EditorTools
         }
 
         /// <summary>A pizza made exactly to the ticket.</summary>
-        static Pizza Make(Order o)
+        internal static Pizza Make(Order o)
         {
             float r = Menu.Radius(o.size);
             var p = new Pizza { radius = r, sauceKind = o.sauceKind, plated = o.dineIn, crust = o.crust, bake = Menu.BakeSeconds(o.doneness), boxed = true, box = o.size, sauceCup = o.sauceCup, ticketOn = true };

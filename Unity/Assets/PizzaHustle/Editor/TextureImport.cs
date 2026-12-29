@@ -7,6 +7,29 @@ namespace PizzaHustle.EditorTools
     {
         void OnPreprocessTexture()
         {
+            if (assetPath.Contains("Resources/UI/Hints/"))
+            {
+                var h = (TextureImporter)assetImporter;
+                h.textureType = TextureImporterType.Default;
+                h.alphaIsTransparency = true;
+                h.npotScale = TextureImporterNPOTScale.None;
+                h.mipmapEnabled = false;
+                h.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+                return;
+            }
+            if (assetPath.Contains("Resources/UI/Openings/"))
+            {
+                // chapter pictures: shown one at a time across the whole screen
+                var o = (TextureImporter)assetImporter;
+                o.textureType = TextureImporterType.Default;
+                o.sRGBTexture = true;
+                o.npotScale = TextureImporterNPOTScale.None;
+                o.mipmapEnabled = false;
+                o.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+                o.maxTextureSize = 2048;
+                o.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             if (assetPath.Contains("Resources/UI/"))
             {
                 // menu art: whole pixels, its own shape, clean edges when shrunk

@@ -50,13 +50,13 @@ namespace PizzaHustle
             Check("a new career starts at busboy with nothing", _app.Save.rank == 0 && _app.Save.cents == 0 && _app.Save.done.Count == 0, "");
 
             // chapter one: meet the manager, wipe, fold, learn the station
-            _app.Begin(Missions.All[0]);
+            _app.Begin(Missions.All.Find(x => x.id == "1-1"));
             yield return new WaitForSeconds(0.3f);
             yield return Shot("02_meet_the_manager");
             for (int i = 0; i < 4; i++) { Press(_app.Menus.Page.foot[0].act); yield return null; }
             Check("meeting the manager completes", _app.Save.done.Contains("1-1"), "");
 
-            _app.StartChore(Missions.All[1]);
+            _app.StartChore(Missions.All.Find(x => x.id == "1-2"));
             yield return new WaitForSeconds(1f);
             yield return Shot("03_wiping");
             for (int row = 0; row < 12 && _app.Stage == Stage.Chore; row++)
@@ -67,7 +67,7 @@ namespace PizzaHustle
             yield return new WaitForSeconds(1.5f);
             Check("wiping the table by dragging completes", _app.Save.done.Contains("1-2"), $"cleaned {_app.ChoreProgress}");
 
-            _app.StartChore(Missions.All[2]);
+            _app.StartChore(Missions.All.Find(x => x.id == "1-3"));
             yield return new WaitForSeconds(0.8f);
             _app.FoldNext(); _app.FoldNext();
             yield return new WaitForSeconds(0.3f);
@@ -77,7 +77,7 @@ namespace PizzaHustle
             Time.timeScale = 1f;
             Check("folding eight boxes completes", _app.Save.done.Contains("1-3"), "");
 
-            _app.StartChore(Missions.All[3]);
+            _app.StartChore(Missions.All.Find(x => x.id == "1-4"));
             yield return new WaitForSeconds(1f);
             yield return Shot("05_learning_the_station");
             for (int i = 0; i < 10 && _app.Stage == Stage.Chore && _app.ChoreProgress < 6; i++) { _app.PointAt(_app.Wanted); yield return null; }
@@ -85,7 +85,7 @@ namespace PizzaHustle
             Check("learning the station completes", _app.Save.done.Contains("1-4"), "");
 
             // the first cheese pizza, start to finish
-            _app.StartShift(Missions.All[4]);
+            _app.StartShift(Missions.All.Find(x => x.id == "1-5"));
             yield return new WaitForSeconds(0.5f);
             yield return Shot("06_briefing");
             _app.NewOrder();
@@ -108,6 +108,7 @@ namespace PizzaHustle
                 $"radius {_app.Dough.Mean:0.00} round {_app.Dough.pizza.roundness:0.00} tears {_app.Dough.pizza.tears}");
 
             _app.SauceStage();
+            Check("the first ladleful is already full", _app.Scooped > 0.02f, $"{_app.Scooped:0.00}");
             for (int scoop = 0; scoop < 2; scoop++)
             {
                 _app.TakeScoop();
@@ -295,7 +296,7 @@ namespace PizzaHustle
             Check("stretching far past the size does tear it", _app.Dough.pizza.tears > 0, $"radius {_app.Dough.Mean:0.00} tears {_app.Dough.pizza.tears}");
             _app.Door();
 #if (UNITY_STANDALONE_WIN || UNITY_EDITOR) && !PH_SHOTS
-            _app.Begin(Missions.All[4]); yield return new WaitForSeconds(0.3f); Click("Start"); yield return new WaitForSeconds(0.5f);
+            _app.Begin(Missions.All.Find(x => x.id == "1-5")); yield return new WaitForSeconds(0.3f); Click("Start"); yield return new WaitForSeconds(0.5f);
             if (_app.Stage == Stage.Portion)
             {
                 yield return Shot("43_auto_button");
@@ -311,9 +312,29 @@ namespace PizzaHustle
             // Nino's, before there is a place of your own
             _app.Visit(false); yield return new WaitForSeconds(0.6f); yield return Shot("40_ninos_front");
             _app.Visit(true); yield return new WaitForSeconds(0.6f); yield return Shot("41_ninos_inside");
-            _app.Begin(Missions.All[0]); yield return new WaitForSeconds(0.6f); yield return Shot("42_meet_nino");
-            Check("Nino meets you at Nino's", _app.Visiting, "");
+            _app.Begin(Missions.All.Find(x => x.id == "1-1")); yield return new WaitForSeconds(0.6f); yield return Shot("42_meet_nino");
+            Check("Nino meets you with the first chapter picture", _app.Menus.Page.story != null, "");
             _app.Door();
+
+            // every chapter's opening, then skipping one leads to the job and does not come back
+            foreach (var m in Missions.All)
+                if (m.id.EndsWith("-1")) { _app.Opening(m); yield return null; yield return Shot($"45_opening_{m.chapter:00}"); }
+            {
+                var two = Missions.All.Find(m => m.chapter == 2);
+                bool seen = _app.Save.openings.Remove(2), had = _app.Save.done.Remove(two.id);
+                _app.Door(); _app.Begin(two); yield return null;
+                Check("chapter two opens with its picture", _app.Menus.Page.story != null && _app.Menus.Page.foot.Count == 2, _app.Menus.Page.title);
+                for (int i = 0; i < 3; i++) { Press(_app.Menus.Page.foot[0].act); yield return null; }
+                yield return Shot("46_opening_goal");
+                Press(_app.Menus.Page.foot[0].act); yield return null;
+                Check("the opening leads to the job", _app.Menus.Page.story == null && _app.Save.openings.Contains(2), _app.Menus.Page.title);
+                yield return Shot("47_after_opening");
+                _app.Door(); _app.Begin(two); yield return null;
+                Check("it is only told once", _app.Menus.Page.story == null, _app.Menus.Page.title);
+                _app.Door();
+                if (had) _app.Save.Complete(two.id, 2);
+                if (!seen) _app.Save.openings.Remove(2);
+            }
 
             // ownership, staff, decor and the big oven
             _app.Save.rank = 8; _app.Save.cents = 2000000;
@@ -417,6 +438,10 @@ namespace PizzaHustle
             _app.UseSave("career-dev.json");
             Check("reload keeps money, shifts, equipment and restaurant", _app.Save.cents == cents && _app.Save.shifts == shifts && _app.Save.ownsShop && _app.Save.shopName == "Brick Peel Test" && _app.Stove.slots == 4, Career.Money(cents));
 
+            yield return Farewell();
+            yield return Crammed();
+            yield return Overnight();
+
             File.AppendAllText(Path.Combine(Folder, "report.txt"), $"done failed={_failed}\n");
             Application.Quit(_failed == 0 ? 0 : 1);
         }
@@ -463,11 +488,12 @@ namespace PizzaHustle
                 {
                     foreach (var u in Shop.All) if (_app.Save.upgrades.Count < m.target) _app.Buy(u.id);
                     _app.Begin(m);
+                    SkipOpening(m);
                 }
                 else if (m.task == Task.OwnShop)
                 {
                     if (!_app.Save.ownsShop) _app.BuyShop("Soak Test Pies");
-                    if (!_app.Save.done.Contains(m.id)) _app.Begin(m);
+                    if (!_app.Save.done.Contains(m.id)) { _app.Begin(m); SkipOpening(m); }
                 }
                 else yield return PlayShift(m);
                 Time.timeScale = 1f;
@@ -480,6 +506,9 @@ namespace PizzaHustle
                 _app.Menus.Close();
                 yield return null;
             }
+            _app.MainMenu();
+            yield return null;
+            Check("the story ends after the last job", Click("Campaign") && _app.Menus.Page.title == "THE END", _app.Menus.Page?.title);
             File.AppendAllText(Path.Combine(Folder, "report.txt"), $"done failed={_failed}\n");
             Application.Quit(_failed == 0 ? 0 : 1);
         }
@@ -619,6 +648,199 @@ namespace PizzaHustle
         static void Press(System.Action a) => a();
 
         /// <summary>Clicks the button showing these words, the way a finger would: through whatever is on top.</summary>
+        /// <summary>Past a chapter's picture, if the job just asked for showed one.</summary>
+        void SkipOpening(Mission m)
+        {
+            if (m.id.EndsWith("-1") && !_app.Save.done.Contains(m.id) && _app.Menus.Page.story != null && _app.Menus.Page.foot.Count > 1)
+                _app.Menus.Page.foot[1].act();
+        }
+
+        /// <summary>A large pizza forced into a small box, photographed, then given its proper box back.</summary>
+        // an empty pizza comes back, a stuck job can be passed, a trained helper lays the base
+        IEnumerator Overnight()
+        {
+            _app.UseSave("career-overnight.json");
+            _app.Save.openings.Add(1); _app.Save.openings.Add(2); _app.Save.openings.Add(4);
+
+            _app.StartShift(Missions.All.Find(x => x.id == "1-5"));
+            _app.NewOrder();
+            yield return new WaitForSeconds(0.5f);
+            _app.Portion(_app.Order.size);
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("63_hand_hint");
+            Check("a new cook is shown the gesture", _app.HintShowing, _app.Stage.ToString());
+            yield return Stretch(Menu.Radius(_app.Order.size));
+            Check("and it goes once the dough is touched", !_app.HintShowing, "");
+            _app.OvenStage();
+            yield return new WaitForSeconds(1.2f);
+            _app.SlideIn();
+            while (_app.Busy) yield return null;
+            yield return Until(0, 25f);
+            _app.PullOut(0);
+            while (!_app.OffTheOven) yield return null;
+            yield return new WaitForSeconds(0.8f);
+            if (_app.Stage == Stage.Box) _app.Package(PizzaSize.Medium, false);
+            yield return new WaitForSeconds(0.6f);
+            _app.AddCut(new Vector2(-1f, 0f), new Vector2(1f, 0f));
+            yield return new WaitForSeconds(0.3f);
+            _app.HandOver();
+            while (_app.Stage != Stage.Report) yield return null;
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("52_make_it_again");
+            Check("a beginner's empty pizza pays nothing and can be remade", _app.Save.orders == 0 && Click("Make it again"), $"orders {_app.Save.orders}");
+            yield return new WaitForSeconds(0.8f);
+            Check("the same ticket is back on the board", _app.Stage == Stage.Portion, _app.Stage.ToString());
+            _app.Door();
+
+            _app.Save.fails.AddRange(new[] { "4-6", "4-6" });
+            _app.StartShift(Missions.All.Find(x => x.id == "4-6"));
+            _app.ClockOut();
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("53_pass_offer");
+            Check("the third fail offers a pass", Click("Pass it") && _app.Save.done.Contains("4-6"), "");
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("54_moving_on");
+            _app.Door();
+
+            _app.Save.rank = 8; _app.Save.cents = 500000;
+            Staff helper = null; foreach (var who in Restaurant.People) if (who.id == "helper") helper = who;
+            for (int i = 0; i < 3; i++) Restaurant.Hire(_app.Save, helper);
+            _app.StartShift(null);
+            _app.NewOrder();
+            yield return new WaitForSeconds(0.5f);
+            _app.Portion(PizzaSize.Medium);
+            yield return Shot("55_helper_offer");
+            Check("a trained helper lays the whole base", Click("Helper: full base") && _app.Stage == Stage.Cheese, _app.Stage.ToString());
+            yield return new WaitForSeconds(0.8f);
+            yield return Shot("56_cheese_readout");
+            _app.Door();
+            _app.ShowRestaurant(); yield return null;
+            yield return Shot("57_restaurant_after");
+            _app.Door();
+
+            _app.UseSave("career-b2b.json");
+            _app.Save.rank = 3;
+            _app.StartShift(null);
+            _app.Buy("oven2");
+            _app.Save.cents = 100000;
+            _app.Buy("oven2");
+            _app.StartShift(null);
+            for (int k = 0; k < 2; k++)
+            {
+                _app.NewOrder();
+                yield return new WaitForSeconds(0.4f);
+                _app.Portion(_app.Order.size);
+                _app.Dough.Fit(Menu.Radius(_app.Order.size));
+                yield return MakeTop(false);
+                _app.OvenStage();
+                yield return new WaitForSeconds(0.8f);
+                _app.SlideIn();
+                while (_app.Busy) yield return null;
+            }
+            yield return Until(0, _app.InOven(0).Need);
+            _app.PullOut(0);
+            while (_app.Busy) yield return null;
+            yield return Until(1, _app.InOven(1).Need);
+            _app.PullOut(1);
+            yield return new WaitForSeconds(0.3f);
+            while (_app.Busy) yield return null;
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("58_back_to_back");
+            Check("two green pulls in a row are celebrated", _app.BackToBacks == 1, $"{_app.BackToBacks}");
+            _app.ClockOut();
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("59_next_goal");
+            _app.Door();
+
+            // close the game after one order and come back to it
+            _app.StartShift(null);
+            _app.NewOrder();
+            yield return new WaitForSeconds(0.4f);
+            _app.Portion(_app.Order.size);
+            _app.Dough.Fit(Menu.Radius(_app.Order.size));
+            yield return MakeTop(false);
+            _app.OvenStage();
+            yield return new WaitForSeconds(0.8f);
+            _app.SlideIn();
+            while (_app.Busy) yield return null;
+            yield return Until(0, _app.InOven(0).Need);
+            _app.PullOut(0);
+            while (!_app.OffTheOven) yield return null;
+            yield return new WaitForSeconds(0.8f);
+            if (_app.Stage == Stage.Box) _app.Package(_app.Order.size, false);
+            yield return new WaitForSeconds(0.6f);
+            _app.AddCut(new Vector2(-1f, 0f), new Vector2(1f, 0f));
+            _app.HandOver();
+            while (_app.Stage != Stage.Report) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("60_reason_on_row");
+            _app.Door();
+            _app.UseSave("career-b2b.json");
+            _app.MainMenu(); yield return null; yield return Shot("61_continue_offered");
+            Check("the shift is waiting after a restart", _app.Save.live.On && Click("Continue your shift"), "");
+            yield return new WaitForSeconds(0.4f);
+            _app.Menus.Close();
+            _app.NewOrder();
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("62_shift_resumed");
+            Check("and it carries on at the second order", _app.Stage == Stage.Portion, _app.Stage.ToString());
+            _app.Door();
+        }
+
+        IEnumerator Farewell()
+        {
+            _app.UseSave("career-ending.json");
+            foreach (var m in Missions.All) _app.Save.Complete(m.id, 2);
+            _app.MainMenu();
+            yield return new WaitForSeconds(0.6f);
+            Check("the ending waits on the campaign button", Click("Campaign") && _app.Menus.Page.title == "THE END", _app.Menus.Page?.title);
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("64_ending");
+            for (int i = 0; i < 3; i++) { yield return new WaitForSeconds(0.6f); Click("Next"); }
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("65_to_be_continued");
+            Check("and closes on the main menu", Click("Main menu"), "");
+            yield return null;
+            Check("it is only told once", _app.Save.openings.Contains(11), "");
+            _app.UseSave("career-dev.json");
+        }
+
+        IEnumerator Crammed()
+        {
+            _app.UseSave("career-crammed.json");
+            _app.StartShift(null);
+            _app.NewOrder();
+            yield return new WaitForSeconds(0.5f);
+            _app.Order.size = PizzaSize.Large; _app.Order.dineIn = false;
+            _app.Portion(PizzaSize.Large);
+            yield return Stretch(Menu.Radius(PizzaSize.Large));
+            yield return MakeTop(false);
+            _app.OvenStage();
+            yield return new WaitForSeconds(1.2f);
+            _app.SlideIn();
+            while (_app.Busy) yield return null;
+            yield return Until(0, 25f);
+            _app.PullOut(0);
+            while (!_app.OffTheOven) yield return null;
+            yield return new WaitForSeconds(0.8f);
+            Check("a takeout pizza comes out to its box", _app.Stage == Stage.Box, _app.Stage.ToString());
+            yield return Shot("48_pick_a_box");
+            var flat = _app.InHandHeight();
+            _app.Package(PizzaSize.Small, false);
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("49_crammed");
+            Check("a small box crams a large pizza", _app.InHandHeight() > flat + 0.02f, $"{flat:0.000} to {_app.InHandHeight():0.000}");
+            _app.AddCut(new Vector2(-1f, 0f), new Vector2(1f, 0f));
+            _app.AddCut(new Vector2(0f, -1f), new Vector2(0f, 1f));
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("50_crammed_cut");
+            _app.HandOver();
+            while (_app.Stage != Stage.Report) yield return null;
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("51_crammed_report");
+            _app.Door();
+        }
+
         static bool Click(string words)
         {
             Canvas.ForceUpdateCanvases();

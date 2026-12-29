@@ -15,11 +15,14 @@ namespace PizzaHustle
         public int target;
         public float patience;                    // seconds a waiting customer stays; 0 = no clock
 
+        /// <summary>The score a "perfect" or "in a row" goal asks of each pizza: gentle early, hard at the end.</summary>
+        public int Bar => chapter <= 3 ? 80 : chapter <= 7 ? 85 : 90;
+
         public string GoalText() => task != Task.Shift ? "" : goal switch
         {
             Goal.Average => $"Average score of {target} or better",
-            Goal.Perfects => $"Make {target} perfect order{(target > 1 ? "s" : "")}",
-            Goal.Streak => $"Get {target} orders of 85+ in a row",
+            Goal.Perfects => $"Score {Bar} or better on {target} order{(target > 1 ? "s" : "")}",
+            Goal.Streak => $"Get {target} orders of {Bar}+ in a row",
             Goal.Tips => $"Earn {Career.Money(target)} in tips",
             Goal.Time => $"Finish in under {target / 60}:{target % 60:00}",
             Goal.NoRefusals => "No refused orders or walkouts",
@@ -30,7 +33,7 @@ namespace PizzaHustle
     /// <summary>The campaign, as plain data: ten chapters, each line one shift or job.</summary>
     public static class Missions
     {
-        public static readonly string[] Chapters = { "First Day", "Learning the Kitchen", "Getting Faster", "Dinner Rush", "Specialty Pizza Maker", "Shift Leader", "Management", "Your Own Pizzeria", "Growing the Business", "Pizza Empire" };
+        public static readonly string[] Chapters = { "First Day", "Learning the Kitchen", "Getting Faster", "Dinner Rush", "Specialty Pizza Maker", "Shift Leader", "Management", "Your Own Shop", "Growing the Business", "Bursting at the Seams" };
 
         public static readonly List<Mission> All = Build();
 
@@ -55,8 +58,8 @@ namespace PizzaHustle
             Ch(1);
             Job("Meet the manager", Task.Talk, "Nino runs the place. Hear him out before you touch anything.");
             Job("Clean a table", Task.Wipe, "Table four is a disaster. Wipe it spotless.");
-            Job("Fold pizza boxes", Task.Fold, "Boxes don't fold themselves. Make eight.", 8);
-            Job("Learn the ingredient station", Task.Stock, "Nino calls it out, you tap it.", 6);
+            Job("Fold pizza boxes", Task.Fold, "Boxes don't fold themselves. Make three.", 3);
+            Job("Learn the ingredient station", Task.Stock, "Nino calls it out, you tap it.", 4);
             S("Your first cheese pizza", "One medium cheese. Take your time.", Goal.Serve, 0, "cheese@medium");
             S("First shift", "Two orders, start to finish.", Goal.Serve, 0, "cheese@medium pepperoni@medium");
 
@@ -66,7 +69,7 @@ namespace PizzaHustle
             S("Size matters", "Small, medium, large. Get each one right.", Goal.Average, 78, "cheese@small pepperoni@large sausage@medium");
             S("Special instructions", "Read the whole ticket.", Goal.Average, 75, "cheese@medium,xc pepperoni@medium,lc sausage@large,6");
             S("Oven timing", "Four bakes. Some want it well done.", Goal.Average, 80, "cheese@medium pepperoni@medium,well mushroom@small sausage@medium");
-            S("First performance bonus", "Nino pays extra for one perfect pie.", Goal.Perfects, 1, "cheese@medium pepperoni@medium cheese@small");
+            S("First performance bonus", "Nino pays extra for one great pie.", Goal.Perfects, 1, "cheese@medium pepperoni@medium cheese@small");
 
             Ch(3);
             S("Two at once", "Start the next one while the first bakes.", Goal.Serve, 0, "cheese@medium pepperoni@medium mushroom@medium sausage@medium", 260);
@@ -106,11 +109,11 @@ namespace PizzaHustle
             S("Office order", "Twelve floors of hungry people.", Goal.Serve, 5, "cheese@large pepperoni@large veggie@large meat@large supreme@large pepperoni@large", 320, "office");
             S("Efficiency", "Five orders before the clock runs out.", Goal.Time, 840, "cheese@medium pepperoni@medium bbq@medium sausage@medium mushroom@medium", 260);
             S("Birthday bash", "Fifteen kids, four pies.", Goal.NoRefusals, 0, "cheese@large,sq pepperoni@large,sq hawaiian@large cheese@large,xc,dine", 300, "birthday");
-            S("Manager's exam", "Show you can run a place of your own.", Goal.Average, 88, "* * * * *", 260, "critic");
+            S("Manager's exam", "Show Nino you can run his.", Goal.Average, 88, "* * * * *", 260, "critic");
 
             Ch(8);
-            Job("Buy your pizzeria", Task.OwnShop, "Save up, then sign for your own place in the Restaurant screen.");
-            S("Grand opening", "Your name is on the door.", Goal.Serve, 4, "* * * * *", 250, "rush");
+            Job("Buy Nino's shop", Task.OwnShop, "Nino will sell. Save up, then buy it in the Restaurant screen.");
+            S("Grand reopening", "Same old shop. Your keys now.", Goal.Serve, 4, "* * * * *", 250, "rush");
             Job("Stock your kitchen", Task.Buy, "Own eight pieces of equipment.", 8);
             S("Your menu", "Serve what made you.", Goal.Average, 85, "pepperoni@large supreme@medium margherita@medium buffalo@medium", 250);
             S("First payroll", "A good day covers everyone's wages.", Goal.Tips, 2500, "* * * * * *", 250);
@@ -123,11 +126,15 @@ namespace PizzaHustle
             S("Spotless service", "Grow without slipping.", Goal.NoRefusals, 0, "* * * * * *", 220);
 
             Ch(10);
-            S("Second location", "Two ovens, two towns, one of you.", Goal.Average, 85, "* * * * * *", 240, "rush");
-            S("Staff shortage", "Even empires have sick days.", Goal.Serve, 5, "* * * * * *", 230, "absent");
+            S("Out of chairs", "More people than the old place can seat.", Goal.Average, 85, "* * * * * *", 240, "rush");
+            S("Staff shortage", "Even the best crews have sick days.", Goal.Serve, 5, "* * * * * *", 230, "absent");
             S("Stadium catering", "The biggest order of your life.", Goal.Serve, 8, "* * * * * * * * *", 340, "sports");
             S("County pizza fair", "Judges taste everything.", Goal.Perfects, 3, "margherita@medium,thin supreme@large pepperoni@large half:hawaiian+bbq@large", 320, "competition");
-            S("Pizza empire", "The last exam. Earn it.", Goal.Average, 90, "works@large half:meat+veggie@large buffalo@large,well margherita@medium,thin supreme@large,xc", 300, "competition");
+            S("One last rush", "The old shop's biggest night. Earn it.", Goal.Average, 90, "works@large half:meat+veggie@large buffalo@large,well margherita@medium,thin supreme@large,xc", 300, "competition");
+            // the first pizza comes before the box folding; ids stay as they were, so saves still match
+            var first = all.Find(x => x.id == "1-5");
+            all.Remove(first);
+            all.Insert(2, first);
             return all;
         }
 

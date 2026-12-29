@@ -164,6 +164,7 @@ namespace PizzaHustle
         float _ticketBottom = 256;
         GameObject _queue, _pause;
         Text _queueText;
+        RectTransform _queueBack;
         RectTransform _queueBar;
         readonly List<GameObject> _strip = new();
 
@@ -175,14 +176,18 @@ namespace PizzaHustle
             if (_queue == null)
             {
                 if (words == null) return;
-                var back = Art.Piece(_safe, "button_secondary", "queue").At(new Vector2(1, 1), -18, -6, 330, 72);
+                var back = Art.Piece(_safe, "button_secondary", "queue").At(new Vector2(1, 1), -18, -3, 440, 68);
                 _queue = back.gameObject;
-                _queueText = Label(_queue.transform, _title, 19, Cream, TextAnchor.UpperCenter);
+                _queueBack = back.rectTransform;
+                _queueText = Label(_queue.transform, _title, 22, Cream, TextAnchor.UpperCenter);
+                _queueText.resizeTextForBestFit = true; _queueText.resizeTextMinSize = 16; _queueText.resizeTextMaxSize = 22;
+                _queueText.verticalOverflow = VerticalWrapMode.Truncate;
                 _queueText.lineSpacing = 0.85f;
-                Stretch(_queueText.rectTransform, 8, 6);
-                var track = Place(Panel(_queue.transform, "track", Look.Hex(0x2a1a14)), new Vector2(0.5f, 0), new Vector2(0, 7), new Vector2(280, 8));
+                Stretch(_queueText.rectTransform, 10, 4);
+                _queueText.rectTransform.offsetMin += new Vector2(0f, 10f);          // the patience bar has its own strip
+                var track = Place(Panel(_queue.transform, "track", Look.Hex(0x2a1a14)), new Vector2(0.5f, 0), new Vector2(0, 5), new Vector2(360, 6));
                 track.raycastTarget = false;
-                var bar = Place(Panel(track.transform, "bar", Gold), new Vector2(0, 0.5f), Vector2.zero, new Vector2(280, 10));
+                var bar = Place(Panel(track.transform, "bar", Gold), new Vector2(0, 0.5f), Vector2.zero, new Vector2(360, 8));
                 bar.raycastTarget = false;
                 _queueBar = bar.rectTransform;
             }
@@ -191,7 +196,7 @@ namespace PizzaHustle
             _queueText.text = words;
             _queueBar.parent.gameObject.SetActive(used >= 0f);
             if (used < 0f) return;
-            _queueBar.sizeDelta = new Vector2(280 * Mathf.Clamp01(1f - used), 10);
+            _queueBar.sizeDelta = new Vector2(360 * Mathf.Clamp01(1f - used), 8);
             _queueBar.GetComponent<Image>().color = used < 0.6f ? Gold : used < 0.85f ? Look.Hex(0xe57a22) : Look.Hex(0xe02a1a);
         }
 
@@ -308,7 +313,7 @@ namespace PizzaHustle
             public string name, order, line, mood, grade, feedback, sale, tip;
             public Sprite face;
             public int score, xp;
-            public bool refused;
+            public bool refused, redo;
             public readonly List<(string part, int percent)> rows = new();
             public readonly List<string> bonuses = new();
         }
@@ -347,8 +352,10 @@ namespace PizzaHustle
             float y = -112;
             foreach (var (part, percent) in s.rows)
             {
-                Art.Words(on, Art.Bold, 28, Art.Ink, TextAnchor.UpperLeft, part).At(topLeft, 448, y, 200, 36);
-                var dots = Art.Words(on, Art.Body, 24, Art.Faded, TextAnchor.UpperLeft, new string('.', 60)).At(topLeft, 650, y - 3, 400, 32);
+                Art.Words(on, Art.Bold, 28, Art.Ink, TextAnchor.UpperLeft, part).At(topLeft, 448, y, 380, 36).Fit(20);
+                // a row that says why is longer: start its dots further along
+                float from = part.Length > 12 ? 840 : 650;
+                var dots = Art.Words(on, Art.Body, 24, Art.Faded, TextAnchor.UpperLeft, new string('.', 60)).At(topLeft, from, y - 3, 1050 - from, 32);
                 dots.verticalOverflow = VerticalWrapMode.Truncate;
                 Art.Words(on, Art.Bold, 28, Art.Ink, TextAnchor.UpperRight, percent + "%").At(topLeft, 1062, y, 100, 36);
                 y -= 38;
@@ -362,7 +369,7 @@ namespace PizzaHustle
             // money
             Art.Flat(on, Art.Red).At(top, 0, -562, 1140, 3);
             var foot = new Vector2(0, 0);
-            if (s.refused) Art.Words(on, Art.Sign, 34, Art.Red, TextAnchor.MiddleLeft, "Refused: no sale").At(foot, 56, 60, 500, 70);
+            if (s.refused) Art.Words(on, Art.Sign, 34, Art.Red, TextAnchor.MiddleLeft, s.redo ? "No pay yet: make it again" : "Refused: no sale").At(foot, 56, 60, 500, 70);
             else
             {
                 Art.Words(on, Art.Bold, 30, Art.Ink, TextAnchor.MiddleLeft, $"Sale {s.sale}     Tip {s.tip}     +{s.xp} XP").At(foot, 56, s.bonuses.Count > 0 ? 88 : 60, 760, 48).Fit(22);
@@ -385,6 +392,12 @@ namespace PizzaHustle
                 bool forward = ready && i == list.Length - 1;
                 int icon = label == "Undo cut" ? Art.Undo : label == "Hand it over" ? Art.BoxIt : -1;
                 var b = Art.Button(_buttons, label, forward ? "button_primary" : "button_secondary", act, 30, icon).At(new Vector2(1, 0), 0, (list.Length - 1 - i) * 96, 290, 90);
+                // something already stuck on or added turns green
+                if (label == "Ticket is on" || label == "Remove sauce cup")
+                {
+                    b.color = new Color(0.34f, 0.6f, 0.26f);
+                    foreach (var words in b.GetComponentsInChildren<Text>()) words.color = Color.white;
+                }
                 _made.Add(b.gameObject);
             }
         }

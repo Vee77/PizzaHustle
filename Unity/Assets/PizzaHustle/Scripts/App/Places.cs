@@ -411,7 +411,7 @@ namespace PizzaHustle
                 NeonSlice(hung, Vector3.zero, 0.5f);
                 Lamp(t, new Vector3(left + 0.45f, 1.9f, 1.85f), 0.5f, 2f, 0xff5a28);
             }
-            Picture(t, new Vector3(left + 0.02f, 1.75f, 3.25f), -90f, 0.6f, 0.75f, 2);
+            Photo(t, new Vector3(left + 0.02f, 1.75f, 3.25f), -90f, 0.85f, 0.66f, "nino_opening_day");
             Picture(t, new Vector3(left + 0.02f, 1.72f, 4.25f), -90f, 0.5f, 0.6f, 7);
             Picture(t, new Vector3(right - 0.02f, 1.75f, 3.3f), 90f, 0.45f, 0.65f, 4);
             Picture(t, new Vector3(right - 0.02f, 1.7f, 4.2f), 90f, 0.4f, 0.55f, 9);
@@ -802,7 +802,7 @@ namespace PizzaHustle
             Box(t, wood, -0.45f, 0.55f, room - 0.07f, 6.3f, 1.1f, 0.04f);
             Box(t, Floor(s), -0.45f, -0.01f, 0.85f, 6.3f, 0.03f, 1.4f, 0.002f);
             Box(t, Tin, -0.45f, 2.55f, 0.85f, 6.3f, 0.05f, 1.4f, 0.002f);
-            Picture(t, new Vector3(-2.95f, 1.75f, room - 0.07f), 0f, 0.34f, 0.46f, 3);
+            Photo(t, new Vector3(-2.95f, 1.75f, room - 0.07f), 0f, 0.56f, 0.44f, "nino_opening_day");
             Picture(t, new Vector3(-1.45f, 1.7f, room - 0.07f), 0f, 0.3f, 0.36f, 6);
             foreach (float x in new[] { -2.55f, -1.2f })
             {

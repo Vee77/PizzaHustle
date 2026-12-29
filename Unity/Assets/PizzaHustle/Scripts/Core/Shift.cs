@@ -11,6 +11,25 @@ namespace PizzaHustle
         public float Share => patience <= 0f ? 0f : waited / patience;
     }
 
+    /// <summary>A shift set down half way, as it goes into the save.</summary>
+    [Serializable]
+    public class ShiftState
+    {
+        public string mission = "", ev = "";
+        public List<TicketState> tickets = new();
+        public int served, refused, walked, perfects, burnt, scoreSum, tipCents, salesCents, xp, run, bestRun;
+        public float seconds;
+        public bool On => tickets != null && tickets.Count > 0;
+    }
+
+    [Serializable]
+    public class TicketState
+    {
+        public Order order;
+        public bool half, gone;          // half: an empty list would otherwise come back as half-and-half
+        public float waited, patience;
+    }
+
     /// <summary>One shift: the tickets, what happened to each, and the closing receipt.</summary>
     public class Shift
     {
@@ -70,35 +89,79 @@ namespace PizzaHustle
 
         public Ticket Next() => tickets.Find(t => !t.gone && !t.started);
 
-        public class Served { public Score score; public Mood mood; public string line; public int price, tip, xp, extra; }
+        public bool Begun => served + refused + walked > 0;
+
+        public ShiftState Snapshot() => new()
+        {
+            mission = mission?.id ?? "", ev = ev?.id ?? "",
+            served = served, refused = refused, walked = walked, perfects = perfects, burnt = burnt, scoreSum = scoreSum,
+            tipCents = tipCents, salesCents = salesCents, xp = xp, run = run, bestRun = bestRun, seconds = seconds,
+            // a pizza half made is made again, and its customer's clock starts over
+            tickets = tickets.ConvertAll(t => new TicketState { order = t.order, half = t.order.otherHalf != null, gone = t.gone, waited = t.started && !t.gone ? 0f : t.waited, patience = t.patience })
+        };
+
+        public static Shift Restore(SaveData save, ShiftState state, Random rng, Perks perks)
+        {
+            var shift = new Shift(save, Missions.All.Find(m => m.id == state.mission), rng, perks, Events.Find(state.ev))
+            {
+                served = state.served, refused = state.refused, walked = state.walked, perfects = state.perfects, burnt = state.burnt, scoreSum = state.scoreSum,
+                tipCents = state.tipCents, salesCents = state.salesCents, xp = state.xp, run = state.run, bestRun = state.bestRun, seconds = state.seconds
+            };
+            shift.tickets.Clear();
+            foreach (var t in state.tickets)
+            {
+                if (!t.half) t.order.otherHalf = null;
+                shift.tickets.Add(new Ticket { order = t.order, gone = t.gone, started = t.gone, waited = t.waited, patience = t.patience });
+            }
+            return shift;
+        }
+
+        public class Served { public Score score; public Mood mood; public string line; public int price, tip, xp, extra; public bool redo; }
 
         /// <summary>Judges one finished pizza and pays it into the save.</summary>
         public Served Serve(SaveData save, Ticket t, Pizza pizza, Forgive forgive, float tipScale)
         {
             var r = new Served { score = Quality.Judge(t.order, pizza, t.waited - t.began, forgive) };
-            if (ev != null && ev.strict && r.score.total < 90) { r.score.total = Math.Max(0, r.score.total - 3); }
+            if (ev != null && ev.strict && r.score.total < 90) { r.score.total = Math.Max(0, r.score.total - 3); r.score.rating = Quality.Grade(r.score.total); }
+            // a beginner is not turned away, but is not paid for dough, a raw pie or a cinder either
+            bool raw = pizza.bake < 8f, cinder = pizza.bake > 48f;
+            bool blank = pizza.pieces.Count == 0 && Quality.Bare(t.order.sauce, pizza.sauce, pizza.radius) && Quality.Bare(t.order.cheese, pizza.cheese, pizza.radius);
+            if (beginner && (raw || cinder || blank))
+            {
+                r.redo = true;
+                if (cinder) save.clean = 0;
+                r.mood = Mood.Refused;
+                r.line = "Let's try that one again. " + (blank ? "It needs sauce and cheese." : raw ? "It's still raw." : "That one burnt.");
+                t.started = false; t.waited = t.began = 0f;
+                // one clear reason, not a list of everything else
+                r.score.total = Math.Min(r.score.total, 40); r.score.rating = Rating.Poor;
+                r.score.feedback.Clear(); r.score.feedback.Add(blank ? "Sauce first, then cheese, then the oven." : raw ? "Leave it in until the meter turns green." : "Take it out when the oven says so.");
+                return r;
+            }
             (r.mood, r.line) = Customers.React(t.order, pizza, r.score, t.Share, beginner, _rng);
             t.gone = true;
             scoreSum += r.score.total;
-            if (pizza.bake > 40f) { burnt++; save.burnt++; }
+            if (pizza.bake > 48f) { burnt++; save.burnt++; save.clean = 0; } else save.clean++;
             if (r.mood == Mood.Refused) { refused++; save.refused++; run = 0; save.streak = 0; return r; }
             served++; save.orders++;
             r.price = (int)(t.order.priceCents * (ev?.pay ?? 1f));
-            run = r.score.total >= 85 ? run + 1 : 0;
+            run = r.score.total >= (mission?.Bar ?? 85) ? run + 1 : 0;
             bestRun = Math.Max(bestRun, run);
             save.streak = r.score.total >= 85 ? save.streak + 1 : 0;
             save.bestStreak = Math.Max(save.bestStreak, save.streak);
             int tip = Customers.Tip(r.mood, r.price);
             if (r.score.squished) tip = 0;                  // nobody tips for a squashed pizza
             if (tip > 0) tip += Math.Clamp(save.streak - 1, 0, 5) * 50;
-            r.tip = (int)(tip * tipScale * (ev?.tips ?? 1f) * (1f + 0.1f * Restaurant.Skill(save, "cashier")));
+            r.tip = (int)(tip * tipScale * (ev?.tips ?? 1f) * (1f + 0.25f * Restaurant.Skill(save, "cashier")));
             // the sauce cup they asked for, with the ticket on the box, is sometimes worth a little more
             if (r.tip > 0 && t.order.sauceCup && pizza.sauceCup && pizza.ticketOn && !pizza.plated && _rng.Next(2) == 0)
             {
                 r.extra = 50 + 25 * _rng.Next(5);
                 r.tip += r.extra;
             }
-            if (r.score.rating == Rating.Perfect) { perfects++; save.perfects++; }
+            if (r.score.rating == Rating.Perfect) save.perfects++;
+            // a mission that counts great pizzas sets its own bar
+            if (r.score.total >= (mission is { goal: Goal.Perfects } ? mission.Bar : 90)) perfects++;
             r.xp = r.score.total + (r.score.rating == Rating.Perfect ? 25 : 0);
             tipCents += r.tip; salesCents += r.price; xp += r.xp;
             save.Earn(r.tip); save.xp += r.xp; save.tipsTotal += r.tip;
@@ -135,6 +198,7 @@ namespace PizzaHustle
         {
             var r = new Receipt { wage = Career.Ranks[save.rank].wageCents, passed = Passed(), xp = xp };
             save.shifts++;
+            if (mission != null && !r.passed) save.fails.Add(mission.id);
             save.discount = ev?.discount ?? 0f;
             if (save.ownsShop)
             {

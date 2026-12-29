@@ -77,33 +77,6 @@ namespace PizzaHustle
             yield return new WaitForSeconds(0.35f);
             if (Stage == Stage.Oven) SlideIn();
         }
-
-        // the shreds you see on a raw pizza, thicker where more cheese was laid
-        void Strew(float radius)
-        {
-            int n = Mathf.RoundToInt(1200f * radius * radius / 0.69f);
-            for (int i = 0; i < n; i++)
-            {
-                float d = radius * 0.87f * Mathf.Sqrt((i + 0.5f) / n), a = i * 2.39996f;
-                var p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d + UnityEngine.Random.insideUnitCircle * 0.05f;
-                float depth = Depth(p);
-                if (UnityEngine.Random.value > depth || !_current.dough.Holds(p)) continue;
-                var world = new Vector3(p.x * Dough.Metre, _current.dough.HeightAt(p) + 0.0015f + Mathf.Min(depth, 2.5f) * 0.0022f * UnityEngine.Random.value + UnityEngine.Random.value * 0.001f, p.y * Dough.Metre);
-                _current.shreds.Drop(world, 0.01f);
-            }
-        }
-
-        // sauce or cheese laid in one go, patchier the sloppier the cook
-        static void Spill(Spread s, float radius, float depth, float off)
-        {
-            float x0 = UnityEngine.Random.value * 9f, y0 = UnityEngine.Random.value * 9f;
-            for (int j = 0; j < Spread.Size; j++)
-                for (int i = 0; i < Spread.Size; i++)
-                {
-                    float x = Spread.Coord(i), y = Spread.Coord(j);
-                    if (x * x + y * y < radius * radius * 0.76f) s.depth[j * Spread.Size + i] = depth * (1f + (Look.Fbm(x0 + x * 3f, y0 + y * 3f) - 0.5f) * off * 2.5f);
-                }
-        }
     }
 }
 #endif

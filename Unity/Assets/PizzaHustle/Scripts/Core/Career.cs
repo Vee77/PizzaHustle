@@ -14,9 +14,12 @@ namespace PizzaHustle
         // version 1
         public int cents, xp, orders, shifts, perfects, streak;
         // version 2
-        public int rank, bestStreak, burnt, refused, walkouts, tipsTotal, earnedTotal, pepperonis, goodSlices, wipes, folds, rushes, competitions, days;
+        public int clean, rank, bestStreak, burnt, refused, walkouts, tipsTotal, earnedTotal, pepperonis, goodSlices, wipes, folds, rushes, competitions, days;
         public List<string> upgrades = new(), done = new(), achievements = new(), decor = new(), staff = new();
         public List<int> stars = new();                 // beside done
+        public List<int> openings = new();              // chapters whose opening has been seen
+        public ShiftState live = new();                 // a shift set down half way
+        public List<string> fails = new();              // one entry each time a mission is not passed
         public bool ownsShop, muted, devSlot;
         public float discount;                         // from a sale, until the next shift ends
         public string shopName = "";
@@ -24,6 +27,9 @@ namespace PizzaHustle
         public int lastDayProfit;
         public List<int> challengeLevel = new() { 0, 0, 0 }, challengeFrom = new() { 0, 0, 0 };
         public List<string> offMenu = new();             // recipes the owner took off the menu
+
+        /// <summary>Three tries are enough: after that the job can be passed with one star.</summary>
+        public bool CanPass(string mission) => !done.Contains(mission) && fails.FindAll(x => x == mission).Count >= 3;
 
         public bool Has(string upgrade) => upgrades.Contains(upgrade);
         public int StarsFor(string mission) { int i = done.IndexOf(mission); return i < 0 || i >= stars.Count ? 0 : stars[i]; }
@@ -58,7 +64,7 @@ namespace PizzaHustle
             R("Senior pizza maker", 8500, 19, 19, 45, "Supreme, meat lovers and half-and-half."),
             R("Shift leader", 13000, 25, 24, 60, "BBQ chicken. You can hire help for a shift."),
             R("Assistant manager", 17000, 30, 30, 80, "Buffalo chicken and commercial equipment."),
-            R("Restaurant manager", 21000, 35, 38, 120, "You can buy your own pizzeria."),
+            R("Restaurant manager", 21000, 35, 38, 120, "Nino will sell you the shop."),
             R("Pizzeria owner", 27000, 40, 50, 200, "Your own menu, staff and decor."),
             R("Franchise owner", 36000, 48, 70, 500, "New locations pay into your books every day."),
         };
