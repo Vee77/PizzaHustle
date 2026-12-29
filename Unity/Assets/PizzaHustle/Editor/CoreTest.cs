@@ -37,7 +37,10 @@ namespace PizzaHustle.EditorTools
 
             p = Make(order); p.cuts.RemoveAt(0);
             s = Quality.Judge(order, p, 90f);
-            Check("six slices instead of eight costs a little", s.total < good.total && s.total >= 85, s);
+            Check("six slices instead of eight is noticed", s.total <= 80 && s.total >= 60 && s.gripe.Contains("got 6") && s.feedback[0] == s.gripe, s);
+            p.cuts.Clear();
+            s = Quality.Judge(order, p, 90f);
+            Check("an uncut pizza costs more", s.total <= 64 && s.gripe.Contains("didn't even slice"), s);
 
             p = Make(order); Array.Clear(p.sauce.depth, 0, p.sauce.depth.Length);
             s = Quality.Judge(order, p, 90f);

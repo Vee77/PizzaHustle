@@ -42,7 +42,7 @@ namespace PizzaHustle
         public Pie InOven(int slot) => _slots[slot];
 
         public const float Scoop = 0.8f;               // half of what a medium takes
-        float FullScoop => Scoop * _perks.scoop;
+        float FullScoop => Scoop * _perks.scoop * Career.LadleSize(_save.rank);
         bool Helps => _save.orders < 4;                // training marks for the first few pizzas
         const float BrushRadius = 0.17f;
 
@@ -997,6 +997,7 @@ namespace PizzaHustle
         {
             bool sauce = Stage == Stage.Sauce, rolling = Stage == Stage.Stretch && _pinMode;
             _ladle.gameObject.SetActive(sauce);
+            _ladle.localScale = Vector3.one * Mathf.Pow(FullScoop / Scoop, 0.35f);      // a bigger ladle looks it
             if (sauce)
             {
                 var rest = Kitchen.saucePot.position + new Vector3(0, 0.09f, 0);

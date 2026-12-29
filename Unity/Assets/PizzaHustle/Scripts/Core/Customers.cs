@@ -31,6 +31,8 @@ namespace PizzaHustle
                 else line = score.feedback[0] + " " + line;
             }
             else if (mood == Mood.Delighted && order.cheese == Amount.Extra) line = "Finally, someone who understands extra cheese.";
+            // a badly sliced pizza gets a remark even from someone otherwise happy
+            if (score.gripe != null && !score.squished && pizza.bake >= 8f && pizza.bake <= 48f) line = score.gripe;
             return (mood, line);
         }
 

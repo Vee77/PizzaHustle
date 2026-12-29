@@ -27,8 +27,8 @@ namespace PizzaHustle
             U("ovenStone", "Ovens", "Improved deck stones", 90, 2, "Bakes 10% faster.", "oven2"),
             U("ovenDouble", "Ovens", "Double-deck oven", 320, 4, "Bake four pizzas at once.", "oven2"),
             U("ovenPro", "Ovens", "High-capacity commercial elements", 520, 6, "Bakes 20% faster.", "ovenDouble"),
-            U("ovenConveyor", "Ovens", "Conveyor drive", 900, 7, "Finished pizzas move to the holding rack by themselves.", "ovenPro"),
-            U("ovenBrick", "Ovens", "Premium brick oven", 1400, 8, "Brick front and +15% tips.", "ovenDouble"),
+            U("ovenConveyor", "Ovens", "Conveyor drive", 650, 7, "Finished pizzas move to the holding rack by themselves.", "ovenPro"),
+            U("ovenBrick", "Ovens", "Premium brick oven", 1000, 8, "Brick front and +15% tips.", "ovenDouble"),
 
             U("counterBig", "Preparation", "Expanded countertop", 60, 2, "Customers wait 20% longer."),
             U("fridgeStation", "Preparation", "Refrigerated ingredient station", 180, 3, "+10% tips. Ingredients stay fresh.", "counterBig"),

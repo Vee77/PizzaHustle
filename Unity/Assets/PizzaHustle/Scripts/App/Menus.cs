@@ -67,7 +67,7 @@ namespace PizzaHustle
         {
             var p = Sheet("YOUR CAREER", CareerLine());
             var r = Career.Ranks[_save.rank];
-            p.Add($"{r.title}", $"Wage {Career.Money(r.wageCents)} a shift. {r.perk}", null, null, true, true).picture = null;
+            p.Add($"{r.title}", $"Wage {Career.Money(r.wageCents)} a shift. {r.perk}" + (Career.LadleSize(Array.IndexOf(Career.Ranks, r)) > Career.LadleSize(Array.IndexOf(Career.Ranks, r) - 1) ? " You get a bigger sauce ladle." : ""), null, null, true, true).picture = null;
             p.rows[0].icon = Art.Badge(_save.rank); p.rows[0].tint = Color.white;
             p.Add("Record", $"{_save.orders} served · {_save.perfects} perfect · {_save.refused} refused\n{_save.shifts} shifts · best streak {_save.bestStreak} · tips {Career.Money(_save.tipsTotal)} · earned {Career.Money(_save.earnedTotal)}");
             for (int i = 0; i < Career.Ranks.Length; i++)
@@ -396,9 +396,12 @@ namespace PizzaHustle
                 _sure = false;
                 NewCareer();
             });
+            p.Add("Privacy", "Your career is saved on this device. The game collects nothing.", "Read policy", () => Application.OpenURL(PrivacyUrl));
             p.foot.Add(("Back", () => { _sure = false; MainMenu(); }));
             Show(p);
         }
+
+        public const string PrivacyUrl = "https://vicbuiltthis.com/pizza-hustle/privacy/";
 
         public void NewCareer()
         {

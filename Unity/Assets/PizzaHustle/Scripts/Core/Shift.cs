@@ -146,7 +146,7 @@ namespace PizzaHustle
             {
                 r.stars = Average >= 92 ? 3 : Average >= 80 ? 2 : 1;
                 bool first = !save.done.Contains(mission.id);
-                r.reward = first ? mission.rewardCents : mission.rewardCents / 4;
+                r.reward = first ? mission.rewardCents : mission.rewardCents / 2;
                 r.xp += first ? mission.rewardXp : mission.rewardXp / 4;
                 save.xp += first ? mission.rewardXp : mission.rewardXp / 4;
                 if (r.stars == 3) r.bonus += mission.rewardCents / 2;

@@ -12,6 +12,7 @@ namespace PizzaHustle
         public readonly List<string> feedback = new();      // what to fix, worst first
         public readonly List<(string part, int percent)> rows = new();
         public bool squished;                              // crammed into too small a box
+        public string gripe;                               // what the customer says about the slicing, if it is bad
     }
 
     /// <summary>What owned equipment forgives.</summary>
@@ -40,7 +41,13 @@ namespace PizzaHustle
             parts.Add(placing);
             parts.Add(Bake(order, pizza, forgive.bake));
 
-            parts.Add((8f, Slicing(order, pizza, forgive.slice), "The slices were uneven or the wrong count."));
+            var (cut, made) = Slicing(order, pizza, forgive.slice);
+            string gripe = made == order.slices
+                ? cut < 0.6f ? "Who cut this? One slice is a meal and the next is a cracker." : null
+                : pizza.cuts.Count == 0 ? "You didn't even slice it. Do I gnaw it like a wheel?"
+                : made < order.slices ? $"I asked for {order.slices} slices and got {made}. Did your arm get tired?"
+                : $"I asked for {order.slices} slices, not {made}. It's confetti.";
+            parts.Add((8f, cut, gripe ?? "The slices were uneven."));
 
             bool takeaway = pizza.boxed && !pizza.plated && !order.dineIn;
             bool squished = takeaway && pizza.box < order.size, loose = takeaway && pizza.box > order.size;
@@ -62,11 +69,13 @@ namespace PizzaHustle
             if (!sauceOk) total = MathF.Min(total - 10f, 65f);
             if (accuracy < 0.75f) total = MathF.Min(total, 69f);
 
+            // bad slicing is noticed: a wrong count more than a crooked one, an uncut pie most
+            if (gripe != null) total = made == order.slices ? MathF.Min(total - 4f, 84f) : MathF.Abs(made - order.slices) >= 3 ? MathF.Min(total - 12f, 64f) : MathF.Min(total - 8f, 80f);
             // the box has to fit the pizza
             if (loose) total = MathF.Min(total - 6f, 84f);
             if (squished) total = MathF.Min(total - 15f, 54f);
 
-            var score = new Score { squished = squished, total = Math.Clamp((int)MathF.Round(total), 0, 100) };
+            var score = new Score { gripe = gripe, squished = squished, total = Math.Clamp((int)MathF.Round(total), 0, 100) };
             score.rating = score.total >= 95 ? Rating.Perfect : score.total >= 85 ? Rating.Excellent : score.total >= 70 ? Rating.Good : score.total >= 50 ? Rating.Acceptable : Rating.Poor;
             string[] names = { "Dough", "Sauce", "Cheese", "Toppings", "Spread", "Bake", "Slices", "Box", "Time" };
             for (int i = 0; i < names.Length; i++)
@@ -79,6 +88,12 @@ namespace PizzaHustle
             parts.Sort((a, b) => Lost(b).CompareTo(Lost(a)));
             foreach (var p in parts)
                 if (Lost(p) >= 2f && score.feedback.Count < 3) score.feedback.Add(p.fix);
+            if (gripe != null)
+            {
+                score.feedback.Remove(gripe);
+                score.feedback.Insert(0, gripe);
+                if (score.feedback.Count > 3) score.feedback.RemoveAt(3);
+            }
             if (squished || loose)
             {
                 // say so first, however small a part of the sum it is
@@ -206,7 +221,7 @@ namespace PizzaHustle
         }
 
         /// <summary>Finds the pieces the cuts really made by sampling the disc, then compares their sizes.</summary>
-        static float Slicing(Order order, Pizza pizza, float slack)
+        static (float value, int made) Slicing(Order order, Pizza pizza, float slack)
         {
             var areas = new Dictionary<long, int>();
             int samples = 0;
@@ -225,11 +240,11 @@ namespace PizzaHustle
             foreach (int a in areas.Values)
                 if (a > samples * 0.015f) made++;                 // slivers don't count as a slice
             float count = made == order.slices ? 1f : MathF.Max(0f, 1f - MathF.Abs(made - order.slices) / 3f);
-            if (order.cut == CutStyle.Squares) return count;     // square cuts are uneven by nature
+            if (order.cut == CutStyle.Squares) return (count, made);     // square cuts are uneven by nature
             float share = (float)samples / Math.Max(1, made), miss = 0f;
             foreach (int a in areas.Values)
                 if (a > samples * 0.015f) miss += MathF.Abs(a - share) / share;
-            return count * Near(made == 0 ? 1f : miss / made, 0f, 0.1f + slack, 0.6f + slack);
+            return (count * Near(made == 0 ? 1f : miss / made, 0f, 0.1f + slack, 0.6f + slack), made);
         }
 
         /// <summary>1 within the tolerance of the target, falling to 0 at the far limit.</summary>

@@ -135,6 +135,9 @@ namespace PizzaHustle.EditorTools
         /// <summary>Adds the developer test mode and the self-test.</summary>
         public static void WindowsDev() => Make("../Builds/WindowsDev/PizzaHustle.exe", BuildOptions.Development);
 
+        /// <summary>The self-test without the development watermark, only for taking store pictures.</summary>
+        public static void WindowsShots() => Make("../Builds/Shots/PizzaHustle.exe", BuildOptions.None, "PH_SHOTS");
+
         /// <summary>The Xcode project a Mac compiles for TestFlight. No developer mode in it.</summary>
         public static void IOS()
         {
@@ -153,7 +156,7 @@ namespace PizzaHustle.EditorTools
             EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
 
-        static void Make(string path, BuildOptions options)
+        static void Make(string path, BuildOptions options, params string[] defines)
         {
             Setup();
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -161,6 +164,7 @@ namespace PizzaHustle.EditorTools
                 scenes = new[] { ScenePath },
                 locationPathName = path,
                 options = options,
+                extraScriptingDefines = defines,
                 target = BuildTarget.StandaloneWindows64
             });
             Debug.Log($"PHBUILD {report.summary.result} errors={report.summary.totalErrors}");

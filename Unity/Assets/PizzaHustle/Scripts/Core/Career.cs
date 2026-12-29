@@ -64,6 +64,9 @@ namespace PizzaHustle
         };
 
         /// <summary>Moves up as far as experience and missions allow; returns the promotions earned.</summary>
+        /// <summary>The ladle grows with you: bigger at the third rank, bigger again at the fifth.</summary>
+        public static float LadleSize(int rank) => rank >= 4 ? 1.5f : rank >= 2 ? 1.25f : 1f;
+
         public static List<Rank> Promote(SaveData s)
         {
             var got = new List<Rank>();

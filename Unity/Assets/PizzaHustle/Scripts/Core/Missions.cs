@@ -40,7 +40,7 @@ namespace PizzaHustle
             int chapter = 0, n = 0;
             void Ch(int c) { chapter = c; n = 0; }
             void Job(string title, Task task, string brief, int target = 0) =>
-                all.Add(new Mission { id = $"{chapter}-{++n}", chapter = chapter, title = title, task = task, brief = brief, target = target, rewardCents = 300 + chapter * 150, rewardXp = 40 + chapter * 20 });
+                all.Add(new Mission { id = $"{chapter}-{++n}", chapter = chapter, title = title, task = task, brief = brief, target = target, rewardCents = 1000 + chapter * 300, rewardXp = 40 + chapter * 20 });
             void S(string title, string brief, Goal goal, int target, string orders, float patience = 0f, string ev = null)
             {
                 var list = orders.Split(' ');
@@ -48,7 +48,7 @@ namespace PizzaHustle
                 {
                     id = $"{chapter}-{++n}", chapter = chapter, title = title, brief = brief, task = Task.Shift, goal = goal,
                     target = goal == Goal.Serve && target == 0 ? list.Length : target, orders = list, patience = patience, ev = ev,
-                    rewardCents = 500 + chapter * 350, rewardXp = 80 + chapter * 40
+                    rewardCents = 1000 + chapter * 700, rewardXp = 80 + chapter * 40
                 });
             }
 

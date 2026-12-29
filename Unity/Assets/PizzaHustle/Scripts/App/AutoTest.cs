@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || PH_SHOTS
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -729,7 +729,10 @@ namespace PizzaHustle
         IEnumerator Shot(string name)
         {
             yield return new WaitForEndOfFrame();
-            var t = ScreenCapture.CaptureScreenshotAsTexture();
+            // -shotscale 2 draws the picture at twice the window, for store sizes bigger than the monitor
+            var args = System.Environment.GetCommandLineArgs();
+            int at = System.Array.IndexOf(args, "-shotscale");
+            var t = ScreenCapture.CaptureScreenshotAsTexture(at >= 0 ? int.Parse(args[at + 1]) : 1);
             File.WriteAllBytes(Path.Combine(Folder, name + ".png"), t.EncodeToPNG());
             Destroy(t);
         }
