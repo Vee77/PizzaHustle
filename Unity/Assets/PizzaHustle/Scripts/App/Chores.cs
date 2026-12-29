@@ -8,10 +8,9 @@ namespace PizzaHustle
     {
         Mission _chore;
         Transform _choreRoot, _rag;
-        readonly List<Transform> _spots = new();
         readonly Transform[] _flaps = new Transform[4];
         GameObject _glow;
-        int _count, _flap, _wants = -1, _spotsAtStart;
+        int _count, _flap, _wants = -1;
         float _fold, _doneIn;
 
         bool ChoreShowsLabels => _chore != null && _chore.task == Task.Stock;
@@ -41,35 +40,107 @@ namespace PizzaHustle
             _chore = null;
             if (_choreRoot) Destroy(_choreRoot.gameObject);
             _choreRoot = null;
-            _spots.Clear();
+            if (_mess) Destroy(_mess);
+            _mess = null;
+            if (Kitchen.dusting) Kitchen.dusting.gameObject.SetActive(true);
             _wants = -1;
         }
 
+        // the spills, painted onto one clear sheet over the board; the cloth rubs them out of it
+        const int MessW = 768, MessH = 488;
+        const float BoardW = 0.74f, BoardD = 0.47f;
+        Texture2D _mess;
+        Color32[] _paint;
+        float _messAtStart, _messLeft;
+        bool _messChanged;
+
         void WipeSetup()
         {
-            var rng = new System.Random(9);
-            float R(float a) => ((float)rng.NextDouble() * 2f - 1f) * a;
-            var sauce = Look.Plain(0x8a1a0c, 0.85f);
-            var flour = Look.Plain(0xf5efdd, 0.1f);
-            var grease = Look.Plain(0x7a5a16, 0.9f);
-            var disc = Shapes.Lathe(new[] { new Vector2(1f, 0f), new Vector2(0.8f, 0.0016f), new Vector2(0.0001f, 0.002f) }, 14);
-            for (int i = 0; i < 46; i++)
+            _paint = new Color32[MessW * MessH];
+            // where each one lies, measured on the approved picture of the board: kind, x, y, width, turn, strength
+            (string kind, float x, float y, float w, float turn, float strength)[] spills =
             {
-                var t = Shapes.Spawn("spot", disc, i % 3 == 0 ? flour : i % 3 == 1 ? sauce : grease, _choreRoot, new Vector3(R(0.34f), Kitchen.BoardTop + 0.0004f, R(0.19f)), false).transform;
-                float size = 0.008f + (float)rng.NextDouble() * 0.022f;
-                t.localScale = new Vector3(size, 1f, size * (0.6f + (float)rng.NextDouble() * 0.6f));
-                t.localRotation = Quaternion.Euler(0, R(180f), 0);
-                _spots.Add(t);
-            }
-            _spotsAtStart = _spots.Count;
+                ("flour", 737, 432, 380, -.13f, 1f), ("sauce", 1110, 400, 282, .19f, 1f), ("oil", 962, 545, 203, -.33f, .93f), ("sauce", 682, 640, 214, -.52f, 1f),
+                ("flour", 1076, 647, 186, .48f, .84f), ("oil", 838, 691, 117, .21f, .95f), ("sauce", 1242, 521, 116, 1.24f, .96f)
+            };
+            foreach (var spill in spills) PaintSpill(spill.kind, spill.x, spill.y, spill.w, spill.turn, spill.strength);
+            _messAtStart = 0f;
+            foreach (var c in _paint) _messAtStart += c.a;
+            _messLeft = _messAtStart;
+            _mess = new Texture2D(MessW, MessH, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            _mess.SetPixels32(_paint);
+            _mess.Apply();
+            Sheet_("mess", _mess, _choreRoot, new Vector3(0f, Kitchen.BoardTop + 0.0012f, 0f), BoardW, BoardD, Color.white);
+
             _rag = new GameObject("rag").transform;
             _rag.SetParent(_choreRoot, false);
-            var cloth = Look.Plain(0xdfe6ea, 0.1f);
-            Shapes.Box(_rag, cloth, Vector3.zero, new Vector3(0.10f, 0.012f, 0.08f), 0.005f);
-            Shapes.Box(_rag, Look.Plain(0x2d5d8a, 0.1f), new Vector3(0, 0.0065f, 0), new Vector3(0.102f, 0.002f, 0.014f), 0.0006f);
-            _rag.localPosition = new Vector3(0.30f, Kitchen.BoardTop + 0.01f, -0.16f);
+            var cloth = Resources.Load<Texture2D>("Textures/Wipe/cloth");
+            Sheet_("shadow", cloth, _rag, new Vector3(0.007f, -0.006f, -0.009f), 0.165f, 0.124f, new Color(0f, 0f, 0f, 0.35f));
+            Sheet_("cloth", cloth, _rag, Vector3.zero, 0.165f, 0.124f, Color.white).material.renderQueue += 2;
+            _rag.localPosition = new Vector3(0.26f, Kitchen.BoardTop + 0.01f, -0.13f);
+            Kitchen.dusting.gameObject.SetActive(false);
             _hud.Stage("Wipe it down", "Drag the cloth over every spill.");
         }
+
+        MeshRenderer Sheet_(string name, Texture2D picture, Transform parent, Vector3 at, float wide, float deep, Color tint)
+        {
+            float w = wide * 0.5f, d = deep * 0.5f;
+            var quad = Shapes.Make(new List<Vector3> { new(-w, 0, -d), new(w, 0, -d), new(w, 0, d), new(-w, 0, d) },
+                new List<Vector3> { Vector3.up, Vector3.up, Vector3.up, Vector3.up },
+                new List<Vector2> { new(0, 0), new(1, 0), new(1, 1), new(0, 1) }, new List<int> { 0, 2, 1, 0, 3, 2 });
+            var skin = Look.Clear(tint, 0.05f);
+            skin.SetTexture("_BaseMap", picture);
+            return Shapes.Spawn(name, quad, skin, parent, at, false).GetComponent<MeshRenderer>();
+        }
+
+        void PaintSpill(string kind, float x, float y, float w, float turn, float strength)
+        {
+            var art = Resources.Load<Texture2D>("Textures/Wipe/" + kind);
+            float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn), h = w * 0.75f;
+            for (int j = 0; j < MessH; j++)
+                for (int i = 0; i < MessW; i++)
+                {
+                    // the picture was 943 by 527 across the board, with its middle at 922, 537
+                    float dx = 922f + ((i + 0.5f) / MessW - 0.5f) * 943f - x, dy = 537f - ((j + 0.5f) / MessH - 0.5f) * 527f - y;
+                    float u = (dx * cos + dy * sin) / w + 0.5f, v = 0.5f - (-dx * sin + dy * cos) / h;
+                    if (u <= 0f || u >= 1f || v <= 0f || v >= 1f) continue;
+                    Color top = art.GetPixelBilinear(u, v);
+                    top.a *= strength;
+                    if (top.a < 0.02f) continue;
+                    Color under = _paint[j * MessW + i];
+                    float a = top.a + under.a * (1f - top.a);
+                    var mixed = (top * top.a + under * under.a * (1f - top.a)) / a;
+                    mixed.a = a;
+                    _paint[j * MessW + i] = mixed;
+                }
+        }
+
+        // rubs out everything within the cloth's reach of the stroke from a to b
+        void Scrub(Vector3 a, Vector3 b)
+        {
+            const float reach = 0.055f;
+            var from = new Vector2((a.x / BoardW + 0.5f) * MessW, (a.z / BoardD + 0.5f) * MessH);
+            var to = new Vector2((b.x / BoardW + 0.5f) * MessW, (b.z / BoardD + 0.5f) * MessH);
+            float r = reach / BoardW * MessW;
+            var line = to - from;
+            int x0 = Mathf.Max(0, (int)(Mathf.Min(from.x, to.x) - r)), x1 = Mathf.Min(MessW - 1, (int)(Mathf.Max(from.x, to.x) + r) + 1);
+            int y0 = Mathf.Max(0, (int)(Mathf.Min(from.y, to.y) - r)), y1 = Mathf.Min(MessH - 1, (int)(Mathf.Max(from.y, to.y) + r) + 1);
+            for (int j = y0; j <= y1; j++)
+                for (int i = x0; i <= x1; i++)
+                {
+                    int n = j * MessW + i;
+                    if (_paint[n].a == 0) continue;
+                    var p = new Vector2(i + 0.5f, j + 0.5f);
+                    float k = line.sqrMagnitude < 0.01f ? 0f : Mathf.Clamp01(Vector2.Dot(p - from, line) / line.sqrMagnitude);
+                    if ((p - from - line * k).sqrMagnitude > r * r) continue;
+                    _messLeft -= _paint[n].a;
+                    _paint[n].a = 0;
+                    _messChanged = true;
+                }
+        }
+
+        // the last few faint specks do not have to be hunted down
+        int Cleaned => _messLeft <= _messAtStart * 0.015f ? 100 : (int)((1f - _messLeft / _messAtStart) * 100f);
 
         void FoldSetup()
         {
@@ -168,16 +239,7 @@ namespace PizzaHustle
             if (_chore == null || _chore.task != Task.Wipe) return;
             var a = new Vector3(from.x, 0, from.y) * Dough.Metre;
             var b = new Vector3(to.x, 0, to.y) * Dough.Metre;
-            for (int i = _spots.Count - 1; i >= 0; i--)
-            {
-                var p = new Vector3(_spots[i].localPosition.x, 0, _spots[i].localPosition.z);
-                var line = b - a;
-                float k = line.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector3.Dot(p - a, line) / line.sqrMagnitude);
-                if ((p - a - line * k).magnitude > 0.055f) continue;
-                Destroy(_spots[i].gameObject);
-                _spots.RemoveAt(i);
-                _count++;
-            }
+            Scrub(a, b);
             _sound.Wet = Mathf.Clamp01((b - a).magnitude * 60f);
         }
 
@@ -187,7 +249,9 @@ namespace PizzaHustle
             if (_chore.task == Task.Wipe)
             {
                 if (down) _rag.position = new Vector3(hit.x, Kitchen.BoardTop + 0.012f, hit.z);
-                _hud.Size($"{(_spotsAtStart - _spots.Count) * 100 / _spotsAtStart}% clean");
+                if (_messChanged) { _messChanged = false; _mess.SetPixels32(_paint); _mess.Apply(); }
+                _count = Cleaned;
+                _hud.Size($"{_count}% clean");
             }
             else if (_chore.task == Task.Fold)
             {
@@ -196,7 +260,7 @@ namespace PizzaHustle
             }
             else _hud.Size($"{_count} of {_chore.target}");
 
-            bool finished = _chore.task == Task.Wipe ? _spots.Count == 0 : _count >= _chore.target;
+            bool finished = _chore.task == Task.Wipe ? _count >= 100 : _count >= _chore.target;
             if (!finished) return;
             if (_doneIn == 0f) { _sound.Play(Sfx.Good); _hud.Stage("Nice work", ""); }
             _doneIn += dt;

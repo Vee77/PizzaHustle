@@ -153,10 +153,10 @@ namespace PizzaHustle
             yield return Slice(8, "14_slicing");
             Check("four strokes make eight slices", Quality.Slices(_app.Dough.pizza) == 8, $"{Quality.Slices(_app.Dough.pizza)}");
             _app.BoxStage();
-            _app.Package(PizzaSize.Medium, false);
             yield return new WaitForSeconds(0.4f);
             _app.StickTicket();
             yield return new WaitForSeconds(0.3f);
+            Check("the cup, ticket and hand-off are on the slicing screen", _app.Stage == Stage.Cut, _app.Stage.ToString());
             yield return Shot("15_boxing");
             _app.HandOver();
             yield return new WaitForSeconds(0.55f);
@@ -226,7 +226,7 @@ namespace PizzaHustle
             yield return null;
             App.Finger = (false, Vector2.zero);
             yield return null;
-            while (_app.Stage != Stage.Cut) yield return null;
+            while (!_app.OffTheOven) yield return null;
             Check("tapping a pizza takes it out, the other stays", _app.InOven(0) == null && _app.InOven(1) != null, "");
             _app.ShowOven();
             _app.PullOut(1);
@@ -237,7 +237,7 @@ namespace PizzaHustle
             _app.Resume();
             yield return Slice(_app.Order.slices, null);
             _app.BoxStage();
-            _app.Package(_app.Order.size, _app.Order.dineIn);
+            if (_app.Order.dineIn) _app.Package(_app.Order.size, true);
             if (_app.Order.sauceCup) _app.AddCup();
             _app.StickTicket();
             _app.HandOver();
@@ -253,13 +253,12 @@ namespace PizzaHustle
             // leave the other one in until it burns
             _app.Resume();
             yield return new WaitForSeconds(0.5f);
-            Check("the rested pizza is next on the board", _app.Stage == Stage.Cut && _app.Resting == 0, _app.Stage.ToString());
+            Check("the rested pizza is next on the board", _app.OffTheOven && _app.Resting == 0, _app.Stage.ToString());
             _app.Dough.Cook(56f);
             yield return new WaitForSeconds(0.3f);
             yield return Shot("28_burnt_on_the_board");
             yield return Slice(_app.Order.slices, null);
             _app.BoxStage();
-            _app.Package(_app.Order.size, false);
             _app.HandOver();
             while (_app.Stage != Stage.Report) yield return null;
             yield return new WaitForSeconds(0.4f);
@@ -295,6 +294,19 @@ namespace PizzaHustle
             }
             Check("stretching far past the size does tear it", _app.Dough.pizza.tears > 0, $"radius {_app.Dough.Mean:0.00} tears {_app.Dough.pizza.tears}");
             _app.Door();
+#if (UNITY_STANDALONE_WIN || UNITY_EDITOR) && !PH_SHOTS
+            _app.Begin(Missions.All[4]); yield return new WaitForSeconds(0.3f); Click("Start"); yield return new WaitForSeconds(0.5f);
+            if (_app.Stage == Stage.Portion)
+            {
+                yield return Shot("43_auto_button");
+                _app.AutoMake();
+                yield return new WaitForSeconds(2.5f);
+                Check("auto-make puts a pizza in the oven", _app.InOven(0) != null && _app.InOven(0).dough.pizza.pieces.Count >= 0 && !_app.Busy, _app.Stage.ToString());
+                yield return Shot("44_auto_made");
+            }
+            else Check("auto-make test reached the dough", false, _app.Stage.ToString());
+            _app.Door();
+#endif
 
             // Nino's, before there is a place of your own
             _app.Visit(false); yield return new WaitForSeconds(0.6f); yield return Shot("40_ninos_front");
@@ -392,7 +404,7 @@ namespace PizzaHustle
             // with a conveyor it is already waiting on the rack
             if (_app.InOven(where) == null) _app.Resume();
             else _app.PullOut(where);
-            while (_app.Stage != Stage.Cut) yield return null;
+            while (!_app.OffTheOven) yield return null;
             yield return new WaitForSeconds(0.6f);
             yield return Shot("37_all_toppings_baked");
             _app.Door();
@@ -484,7 +496,7 @@ namespace PizzaHustle
                 int inside = 0, ready = -1;
                 for (int i = 0; i < 4; i++)
                     if (_app.InOven(i) != null) { inside++; if (ready < 0 || _app.InOven(i).cooked > _app.InOven(ready).cooked) ready = i; }
-                if (_app.Stage == Stage.Cut) { yield return FinishOne(m, limit); continue; }
+                if (_app.OffTheOven) { yield return FinishOne(m, limit); continue; }
                 if (_app.Stage == Stage.Portion && inside < _app.Stove.slots)
                 {
                     _app.Portion(_app.Order.size);
@@ -509,7 +521,7 @@ namespace PizzaHustle
                 Time.timeScale = 3f;
                 if (_app.InOven(ready) == null) _app.Resume();
                 else _app.PullOut(ready);
-                while (_app.Stage != Stage.Cut && Time.realtimeSinceStartup < limit) yield return null;
+                while (!_app.OffTheOven && Time.realtimeSinceStartup < limit) yield return null;
                 Time.timeScale = 1f;
                 yield return FinishOne(m, limit);
             }
@@ -531,7 +543,7 @@ namespace PizzaHustle
                     }
                 CutAll();
                 _app.BoxStage();
-                _app.Package(_app.Order.size, _app.Order.dineIn);
+                if (_app.Order.dineIn) _app.Package(_app.Order.size, true);
                 if (_app.Order.sauceCup) _app.AddCup();
                 _app.StickTicket();
                 yield return new WaitForSeconds(0.2f);
@@ -576,8 +588,15 @@ namespace PizzaHustle
             yield return null;
         }
 
+        // takeout goes into its box before the wheel comes out
+        void BoxFirst()
+        {
+            if (_app.Stage == Stage.Box && !_app.Dough.pizza.boxed) _app.Package(_app.Order.size, false);
+        }
+
         void CutAll()
         {
+            BoxFirst();
             float r = _app.Dough.Mean;
             if (_app.Order.cut == CutStyle.Squares)
             {
@@ -681,12 +700,13 @@ namespace PizzaHustle
         // takes the pizza out if it is still in, then cuts it through the middle
         IEnumerator Slice(int slices, string shot)
         {
-            if (_app.Stage != Stage.Cut)
+            if (!_app.OffTheOven)
             {
                 _app.PullOut(0);
-                while (_app.Stage != Stage.Cut) yield return null;
+                while (!_app.OffTheOven) yield return null;
             }
             yield return new WaitForSeconds(0.8f);
+            BoxFirst();
             float r = _app.Dough.Mean;
             for (int i = 0; i < slices / 2; i++)
             {

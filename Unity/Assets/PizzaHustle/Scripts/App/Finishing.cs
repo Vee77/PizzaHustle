@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace PizzaHustle
 {
-    /// <summary>After the oven: cutting, boxing, handing it over and what the customer says.</summary>
+    /// <summary>After the oven: takeout goes in its box and is cut there, dine-in is cut on the board and trayed; then handing over and what the customer says.</summary>
     public partial class App
     {
         Transform _cutter, _aim, _box, _lid, _cup, _label;
@@ -16,10 +16,16 @@ namespace PizzaHustle
 
         Pizza Out => _shown.dough.pizza;
 
+        /// <summary>A baked pizza is out, waiting for its box or the wheel.</summary>
+        public bool OffTheOven => Stage == Stage.Cut || Stage == Stage.Box;
+
         void FinishStage()
         {
             if (_shown == null) return;
-            if (_shown.dough.pizza.boxed) BoxStage(); else CutStage();
+            bool takeout = !_shown.order.dineIn;
+            if (!Out.boxed) { if (takeout) BoxStage(); else CutStage(); }
+            else if (takeout && !Out.plated) CutStage();
+            else BoxStage();
         }
 
         void Finish(Stage stage)
@@ -40,10 +46,33 @@ namespace PizzaHustle
         {
             Finish(Stage.Cut);
             var o = _shown.order;
-            _hud.Stage("Slice it", o.cut == CutStyle.Squares ? "Drag straight across: two cuts each way makes nine squares." : "Drag straight across the pizza, through the middle.");
-            _hud.Buttons(("Undo cut", UndoCut), ("Box it", BoxStage));
+            string how = o.cut == CutStyle.Squares ? "Drag straight across: two cuts each way makes nine squares." : "Drag straight across the pizza, through the middle.";
+            _hud.Stage("Slice the pizza", _squeezed ? "That box is too small. Change it before you cut." : Out.boxed ? "Slice it, add a sauce cup if asked, stick the ticket on." : how);
+            CutButtons();
             SliceWords();
         }
+
+        // a takeout box is sliced, finished and handed over from this one screen.
+        // Nothing to undo until there is a cut, and no changing boxes once there is one.
+        void CutButtons()
+        {
+            var list = new List<(string, System.Action)>();
+            if (Out.cuts.Count > 0) list.Add(("Undo cut", UndoCut));
+            else if (Out.boxed) list.Add(("Change box", ChangeBox));
+            if (!Out.boxed) list.Add(("Plate it", BoxStage));
+            else
+            {
+                list.Add((Out.sauceCup ? "Remove sauce cup" : "Add sauce cup", AddCup));
+                list.Add((Out.ticketOn ? "Ticket is on" : "Stick ticket on", StickTicket));
+                list.Add(("Hand it over", HandOver));
+            }
+            // red means go: not until the pizza has been cut
+            bool cut = Out.cuts.Count > 0;
+            _hud.Buttons(cut, list.ToArray());
+            if (!_squeezed) _hud.Hint(!cut ? (_shown.order.cut == CutStyle.Squares ? "Drag across to slice it: two cuts each way makes nine squares." : "Drag across the pizza, through the middle, to slice it.") : Out.boxed ? "Add a sauce cup if asked, stick the ticket on, hand it over." : "Keep slicing, then plate it.");
+        }
+
+        bool BoxInHand => Stage == Stage.Box || Stage == Stage.Cut;
 
         void SliceWords()
         {
@@ -63,10 +92,20 @@ namespace PizzaHustle
             AddCut(from, to);
         }
 
+        // a crammed pizza is drawn smaller than it is, and so are its cuts
+        float Fitted => _squeezed ? _squeezed.localScale.x : 1f;
+
+        void ChangeBox()
+        {
+            Unpack();
+            BoxStage();
+        }
+
         /// <summary>A straight cut along the stroke, if it went far enough across the pizza.</summary>
         public void AddCut(Vector2 from, Vector2 to)
         {
-            if (Stage != Stage.Cut || _shown == null || Out.cuts.Count >= 10) return;
+            if (Stage != Stage.Cut || _closing || _shown == null || Out.cuts.Count >= 10) return;
+            from /= Fitted; to /= Fitted;
             var dir = to - from;
             float r = Out.radius;
             if (dir.magnitude < r * 0.9f) { if (dir.magnitude > 0.1f) _hud.Hint("Longer stroke: cut all the way across."); return; }
@@ -78,6 +117,7 @@ namespace PizzaHustle
             Out.cuts.Add(new Cut { nx = n.x, ny = n.y, offset = offset });
             Score(n, dir, offset);
             _sound.Play(Sfx.Cut);
+            CutButtons();
             SliceWords();
         }
 
@@ -87,6 +127,7 @@ namespace PizzaHustle
             if (!_groove) _groove = Look.Plain(0x4a1c06, 0.5f);
             var root = new GameObject("cut");
             root.transform.SetParent(_shown.At, false);
+            root.transform.localScale = new Vector3(Fitted, 1f, Fitted);
             var mid = n * offset;
             float half = Mathf.Sqrt(Mathf.Max(0f, Out.radius * Out.radius * 1.04f - offset * offset));
             const int parts = 34;
@@ -107,6 +148,7 @@ namespace PizzaHustle
             Out.cuts.RemoveAt(Out.cuts.Count - 1);
             Destroy(_grooves[_grooves.Count - 1]);
             _grooves.RemoveAt(_grooves.Count - 1);
+            CutButtons();
             SliceWords();
         }
 
@@ -114,6 +156,8 @@ namespace PizzaHustle
 
         public void BoxStage()
         {
+            // a boxed takeout has no second screen
+            if (_shown != null && Out.boxed && !Out.plated && !_shown.order.dineIn) { CutStage(); return; }
             Finish(Stage.Box);
             _cutting = false;
             BoxButtons();
@@ -124,9 +168,11 @@ namespace PizzaHustle
             var pizza = Out;
             if (!pizza.boxed)
             {
-                _hud.Stage(_shown.order.dineIn ? "Plate it up" : "Box it up", "Takeout goes in a box that fits. Dine-in goes on a tray.");
-                _hud.Buttons(("Back to slicing", CutStage), ("Serving tray", () => Package(PizzaSize.Large, true)), ("Large box", () => Package(PizzaSize.Large, false)),
-                    ("Medium box", () => Package(PizzaSize.Medium, false)), ("Small box", () => Package(PizzaSize.Small, false)));
+                _hud.Stage(_shown.order.dineIn ? "Plate it up" : "Box it up", "Takeout goes in a box that fits, then gets sliced. Dine-in goes on a tray.");
+                var choices = new List<(string, System.Action)> { ("Serving tray", () => Package(PizzaSize.Large, true)), ("Large box", () => Package(PizzaSize.Large, false)),
+                    ("Medium box", () => Package(PizzaSize.Medium, false)), ("Small box", () => Package(PizzaSize.Small, false)) };
+                if (_shown.order.dineIn) choices.Insert(0, ("Back to slicing", CutStage));
+                _hud.Buttons(choices.ToArray());
                 return;
             }
             _hud.Stage("Finish the order", pizza.plated ? "Add anything extra, then take it out to the table."
@@ -193,7 +239,7 @@ namespace PizzaHustle
                 _lid.localRotation = Quaternion.Euler(108f, 0, 0);          // standing open behind
             }
             _sound.Play(Sfx.Cardboard);
-            BoxButtons();
+            if (!_shown.order.dineIn && pizza.cuts.Count == 0) CutStage(); else BoxButtons();
         }
 
         // the printed face of the lid, seen once it is shut: the far side of the picture at the far side of the box
@@ -232,7 +278,7 @@ namespace PizzaHustle
 
         public void AddCup()
         {
-            if (Stage != Stage.Box || !Out.boxed) return;
+            if (!BoxInHand || _closing || !Out.boxed) return;
             Out.sauceCup = !Out.sauceCup;
             if (_cup) Destroy(_cup.gameObject);
             if (Out.sauceCup)
@@ -244,12 +290,12 @@ namespace PizzaHustle
                 Shapes.Spawn("sauce", Shapes.Lathe(new[] { new Vector2(0.023f, 0.022f), new Vector2(0.0001f, 0.026f) }, 28), Look.Plain(0xa31d0f, 0.8f), _cup, Vector3.zero);
                 _sound.Thumps++;
             }
-            BoxButtons();
+            if (Stage == Stage.Cut) CutButtons(); else BoxButtons();
         }
 
         public void StickTicket()
         {
-            if (Stage != Stage.Box || !Out.boxed || Out.plated || Out.ticketOn) return;
+            if (!BoxInHand || _closing || !Out.boxed || Out.plated || Out.ticketOn) return;
             Out.ticketOn = true;
             float half = Menu.Radius(Out.box) * Dough.Metre + 0.012f;
             _label = new GameObject("ticket slip").transform;
@@ -262,12 +308,12 @@ namespace PizzaHustle
             words.localRotation = Quaternion.Euler(90, 0, 0);
             Props.Print(words, "#" + _shown.order.number, Vector3.zero, 0.0022f, Color.black);
             _sound.Play(Sfx.Print);
-            BoxButtons();
+            if (Stage == Stage.Cut) CutButtons(); else BoxButtons();
         }
 
         public void HandOver()
         {
-            if (Stage == Stage.Box && Out.boxed && !_closing) StartCoroutine(Hand());
+            if (BoxInHand && Out.boxed && !_closing) StartCoroutine(Hand());
         }
 
         IEnumerator Hand()
@@ -311,6 +357,7 @@ namespace PizzaHustle
                 sale = Career.Money(served.price), tip = Career.Money(served.tip), xp = served.xp,
             };
             foreach (var row in served.score.rows) slip.rows.Add((row.part, row.percent));
+            if (served.extra > 0) slip.bonuses.Add($"Sauce cup and ticket  +{Career.Money(served.extra)} tip");
             foreach (var a in earned) slip.bonuses.Add($"★ {a.name}  +{Career.Money(a.rewardCents)}");
             _hud.Size("");
             _hud.Stage("", "");

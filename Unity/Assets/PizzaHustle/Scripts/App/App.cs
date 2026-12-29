@@ -637,7 +637,7 @@ namespace PizzaHustle
             _shown = _rack[0];
             _rack.RemoveAt(0);
             _shown.At.localScale = Vector3.one;
-            CutStage();
+            FinishStage();
         }
 
         System.Collections.IEnumerator Take(int slot)
@@ -673,7 +673,7 @@ namespace PizzaHustle
             }
             pie.At.position = new Vector3(0f, Kitchen.BoardTop, 0f);
             _shown = pie;
-            CutStage();
+            FinishStage();
         }
 
         float _fault;
@@ -814,11 +814,14 @@ namespace PizzaHustle
             _hud.Queue(words, pie?.ticket == null || pie.ticket.patience <= 0f ? -1f : pie.ticket.Share);
         }
 
+        partial void TestKit();
+
         // ---- the finger ----
 
         void Update()
         {
             float dt = Time.deltaTime;
+            TestKit();
             float ease = 1f - Mathf.Exp(-dt * 5f);
             Eye.transform.SetPositionAndRotation(Vector3.Lerp(Eye.transform.position, _viewAt, ease), Quaternion.Slerp(Eye.transform.rotation, _viewTo, ease));
             // wider or narrower screens keep the same width of counter in view

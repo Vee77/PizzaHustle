@@ -268,6 +268,10 @@ namespace PizzaHustle
             if (_blink) _blink.alpha = Mathf.MoveTowards(_blink.alpha, 0f, dt * 4f);
         }
 
+        /// <summary>A small extra button under the order count, for testing.</summary>
+        public GameObject TestButton(string label, Action act) =>
+            Art.Button(_safe, label, "button_secondary", act, 24).At(new Vector2(1, 1), -20, -112, 250, 70).gameObject;
+
         public void Stage(string title, string hint)
         {
             _stage.text = title;
@@ -368,15 +372,18 @@ namespace PizzaHustle
         }
 
         /// <summary>Replaces the buttons. The first is nearest the thumb; the last is the way forward, in red.</summary>
-        public void Buttons(params (string label, Action act)[] list)
+        public void Buttons(params (string label, Action act)[] list) => Buttons(true, list);
+
+        /// <summary>The same, with no red button while there is still something to do first.</summary>
+        public void Buttons(bool ready, params (string label, Action act)[] list)
         {
             foreach (var g in _made) UnityEngine.Object.Destroy(g);
             _made.Clear();
             for (int i = 0; i < list.Length; i++)
             {
                 var (label, act) = list[i];
-                bool forward = i == list.Length - 1;
-                int icon = label == "Undo cut" ? Art.Undo : label == "Box it" ? Art.BoxIt : -1;
+                bool forward = ready && i == list.Length - 1;
+                int icon = label == "Undo cut" ? Art.Undo : label == "Hand it over" ? Art.BoxIt : -1;
                 var b = Art.Button(_buttons, label, forward ? "button_primary" : "button_secondary", act, 30, icon).At(new Vector2(1, 0), 0, (list.Length - 1 - i) * 96, 290, 90);
                 _made.Add(b.gameObject);
             }

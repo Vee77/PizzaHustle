@@ -72,12 +72,14 @@ namespace PizzaHustle
             var flour = Look.Plain(0xf3ead6, 0.05f);
             var dot = Shapes.Lathe(new[] { new Vector2(0.0001f, 0f), new Vector2(0.001f, 0.0002f), new Vector2(0.0001f, 0.0005f) }, 5);
             var rng = new System.Random(5);
+            dusting = new GameObject("dusting").transform;
+            dusting.SetParent(root, false);
             for (int i = 0; i < 1900; i++)
             {
                 double a = rng.NextDouble() * Mathf.PI * 2, d = 0.185 + (rng.NextDouble() - rng.NextDouble()) * 0.05 + (i % 7 == 0 ? (rng.NextDouble() - 0.5) * 0.2 : 0);
                 var p = new Vector3((float)(System.Math.Cos(a) * d * 1.45), 0f, (float)(System.Math.Sin(a) * d * 0.98));
                 p.y = Mathf.Abs(p.x) < 0.365f && Mathf.Abs(p.z) < 0.23f ? BoardTop : 0f;
-                var f = Shapes.Spawn("flour", dot, flour, root, p, false);
+                var f = Shapes.Spawn("flour", dot, flour, dusting, p, false);
                 f.transform.localScale = Vector3.one * (0.4f + (float)rng.NextDouble() * (float)rng.NextDouble() * 2.6f);
             }
         }
@@ -161,6 +163,7 @@ namespace PizzaHustle
         }
 
         /// <summary>A flat blade with rounded corners.</summary>
+        public static Transform dusting;        // the flour ring, hidden while the board is being wiped
         public static Mesh Shovel(float halfWidth, float halfDeep)
         {
             var m = Shapes.Lathe(new[] { new Vector2(0.001f, 0f), new Vector2(1f, 0f), new Vector2(0.985f, 0.004f), new Vector2(0.001f, 0.004f) }, 64);

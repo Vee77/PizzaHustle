@@ -70,7 +70,7 @@ namespace PizzaHustle
 
         public Ticket Next() => tickets.Find(t => !t.gone && !t.started);
 
-        public class Served { public Score score; public Mood mood; public string line; public int price, tip, xp; }
+        public class Served { public Score score; public Mood mood; public string line; public int price, tip, xp, extra; }
 
         /// <summary>Judges one finished pizza and pays it into the save.</summary>
         public Served Serve(SaveData save, Ticket t, Pizza pizza, Forgive forgive, float tipScale)
@@ -92,6 +92,12 @@ namespace PizzaHustle
             if (r.score.squished) tip = 0;                  // nobody tips for a squashed pizza
             if (tip > 0) tip += Math.Clamp(save.streak - 1, 0, 5) * 50;
             r.tip = (int)(tip * tipScale * (ev?.tips ?? 1f) * (1f + 0.1f * Restaurant.Skill(save, "cashier")));
+            // the sauce cup they asked for, with the ticket on the box, is sometimes worth a little more
+            if (r.tip > 0 && t.order.sauceCup && pizza.sauceCup && pizza.ticketOn && !pizza.plated && _rng.Next(2) == 0)
+            {
+                r.extra = 50 + 25 * _rng.Next(5);
+                r.tip += r.extra;
+            }
             if (r.score.rating == Rating.Perfect) { perfects++; save.perfects++; }
             r.xp = r.score.total + (r.score.rating == Rating.Perfect ? 25 : 0);
             tipCents += r.tip; salesCents += r.price; xp += r.xp;

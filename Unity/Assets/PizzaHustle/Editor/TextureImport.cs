@@ -24,6 +24,22 @@ namespace PizzaHustle.EditorTools
                 return;
             }
             if (!assetPath.Contains("Resources/Textures")) return;
+            if (assetPath.Contains("Textures/Wipe"))
+            {
+                // the spills are painted onto one sheet in code, so they stay readable; the cloth is only drawn
+                var s = (TextureImporter)assetImporter;
+                bool cloth = assetPath.EndsWith("cloth.png");
+                s.textureType = TextureImporterType.Default;
+                s.sRGBTexture = true;
+                s.alphaSource = TextureImporterAlphaSource.FromInput;
+                s.alphaIsTransparency = true;
+                s.isReadable = !cloth;
+                s.mipmapEnabled = cloth;
+                s.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+                s.maxTextureSize = 512;
+                s.textureCompression = cloth ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
+                return;
+            }
             if (assetPath.Contains("Textures/Surfaces"))
             {
                 var w = (TextureImporter)assetImporter;
