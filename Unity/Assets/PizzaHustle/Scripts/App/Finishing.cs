@@ -168,7 +168,9 @@ namespace PizzaHustle
             var pizza = Out;
             if (!pizza.boxed)
             {
-                _hud.Stage(_shown.order.dineIn ? "Plate it up" : "Box it up", "Takeout goes in a box that fits, then gets sliced. Dine-in goes on a tray.");
+                string size = _shown.order.size.ToString().ToLowerInvariant();
+                _hud.Stage(_shown.order.dineIn ? "Plate it up" : $"Box the {size}", _shown.order.dineIn ? "Dine-in goes on a tray." : $"This one is a {size}: pick a {size} box, then slice it.");
+                _hud.Size($"Order #{_shown.order.number}  ·  {_shown.order.customer}");
                 var choices = new List<(string, System.Action)> { ("Serving tray", () => Package(PizzaSize.Large, true)), ("Large box", () => Package(PizzaSize.Large, false)),
                     ("Medium box", () => Package(PizzaSize.Medium, false)), ("Small box", () => Package(PizzaSize.Small, false)) };
                 if (_shown.order.dineIn) choices.Insert(0, ("Back to slicing", CutStage));

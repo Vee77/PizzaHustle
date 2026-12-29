@@ -810,7 +810,7 @@ namespace PizzaHustle
             int done = _shift.served + _shift.refused + _shift.walked;
             var next = _shift.Next();
             string words = $"Order {Mathf.Min(done + 1, _shift.tickets.Count)} of {_shift.tickets.Count}  ·  {waiting} waiting"
-                + (next == null ? "" : $"\nNext: {next.order.size} {next.order.title.ToLowerInvariant()}");
+                + (next == null || Stage == Stage.Cut || Stage == Stage.Box ? "" : $"\nNext: {next.order.size} {next.order.title.ToLowerInvariant()}");
             _hud.Queue(words, pie?.ticket == null || pie.ticket.patience <= 0f ? -1f : pie.ticket.Share);
         }
 

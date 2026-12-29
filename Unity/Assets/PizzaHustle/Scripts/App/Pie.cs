@@ -25,7 +25,7 @@ namespace PizzaHustle
         }
 
         public Transform At => dough.body.transform;
-        public string Name => order.title.ToUpperInvariant();
+        public string Name => $"{order.size} {order.title}".ToUpperInvariant();
         public float Need => Menu.BakeSeconds(order.doneness);
 
         /// <summary>Brings the look of it up to the time it has had.</summary>
