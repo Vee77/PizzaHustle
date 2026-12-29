@@ -244,6 +244,10 @@ namespace PizzaHustle
             while (_app.Stage != Stage.Report) yield return null;
             yield return new WaitForSeconds(0.4f);
             yield return Shot("27_half_report");
+            float held = _app.InOven(1) != null ? _app.InOven(1).cooked : _app.Running.tickets[1].waited;
+            float waited = _app.Running.tickets[1].waited;
+            yield return new WaitForSeconds(1.5f);
+            Check("the clocks stop while the report is up", _app.Running.tickets[1].waited == waited && (_app.InOven(1) == null || _app.InOven(1).cooked == held), $"{waited:0.0} to {_app.Running.tickets[1].waited:0.0}");
             Check("the half-and-half is accepted", _app.Running.served == 1 && _app.Running.Average >= 75, $"score {_app.Running.Average}");
 
             // leave the other one in until it burns

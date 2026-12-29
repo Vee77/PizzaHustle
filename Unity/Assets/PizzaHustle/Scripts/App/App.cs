@@ -797,7 +797,8 @@ namespace PizzaHustle
         void Customers_(float dt)
         {
             if (_shift == null || Stage == Stage.Door) { _hud.Queue(null, 0f); return; }
-            var left = _shift.Tick(dt);
+            // reading what the customer said costs no time
+            var left = Stage == Stage.Report ? null : _shift.Tick(dt);
             if (left != null)
             {
                 _sound.Play(Sfx.Bad);
@@ -842,7 +843,7 @@ namespace PizzaHustle
             if (_screens.Open) { _down = down; _onUI = true; return; }          // menus pause the kitchen
             _hud.Pause(Stage != Stage.Door, PauseMenu);
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame && Stage != Stage.Door) { PauseMenu(); return; }
-            Bake(dt);
+            if (Stage != Stage.Report) Bake(dt);    // the oven waits while the report is up
             Customers_(dt);
             var ray = Eye.ScreenPointToRay(screen);
             float t = (Kitchen.BoardTop + 0.008f - ray.origin.y) / ray.direction.y;
