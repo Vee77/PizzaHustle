@@ -218,12 +218,9 @@ namespace PizzaHustle
             yield return Shot("26_two_in_the_oven");
             Check("one is ready while the other is still baking", _app.InOven(0).cooked >= _app.InOven(0).Need && _app.InOven(1).cooked < _app.InOven(1).Need, "");
             Check("two bake at once", _app.InOven(0) != null && _app.InOven(1) != null, "");
-            Time.timeScale = 8f;
-            yield return new WaitForSeconds(45f);
-            Time.timeScale = 1f;
-            Check("left long past done, both hold at their doneness",
-                _app.InOven(0).cooked == _app.InOven(0).Need && _app.InOven(1).cooked == _app.InOven(1).Need,
-                $"{_app.InOven(0).cooked:0.0} and {_app.InOven(1).cooked:0.0} s");
+            float left = _app.InOven(0).cooked;
+            yield return new WaitForSeconds(1.5f);
+            Check("on your own, a pizza left in keeps cooking", _app.InOven(0).cooked > left + 0.5f, $"{left:0.0} to {_app.InOven(0).cooked:0.0} s");
             // tapping the pizza itself takes it out
             App.Finger = (true, _app.Eye.WorldToScreenPoint(_app.Stove.Slot(0) + Vector3.up * 0.02f));
             yield return null;

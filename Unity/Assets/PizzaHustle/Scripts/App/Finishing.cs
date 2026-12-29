@@ -296,7 +296,7 @@ namespace PizzaHustle
         void Report()
         {
             var pie = _shown;
-            var served = _shift.Serve(_save, pie.ticket, pie.dough.pizza, new Forgive { slice = _perks.sliceForgive }, _perks.tips);
+            var served = _shift.Serve(_save, pie.ticket, pie.dough.pizza, new Forgive { bake = _perks.bakeForgive, slice = _perks.sliceForgive }, _perks.tips);
             pie.served = true;
             var earned = Achievements.Check(_save);
             Keep();

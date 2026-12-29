@@ -12,7 +12,7 @@ namespace PizzaHustle
     public struct Perks
     {
         public int ovenSlots;
-        public float ovenSpeed, sliceForgive, scoop, cheeseRate, peelSpeed, stretch, patience, tips, foodCost;
+        public float ovenSpeed, bakeForgive, sliceForgive, scoop, cheeseRate, peelSpeed, stretch, patience, tips, foodCost;
         public bool conveyor, noTear, brick, snapCuts;
     }
 
@@ -24,11 +24,11 @@ namespace PizzaHustle
         public static readonly List<Upgrade> All = new()
         {
             U("oven2", "Ovens", "Single-deck oven, full width", 35, 1, "Bake two pizzas side by side."),
-            U("ovenStone", "Ovens", "Improved deck stones", 90, 2, "Bakes 10% faster.", "oven2"),
+            U("ovenStone", "Ovens", "Improved deck stones", 90, 2, "The perfect window lasts 2 seconds longer.", "oven2"),
             U("ovenDouble", "Ovens", "Double-deck oven", 320, 4, "Bake four pizzas at once.", "oven2"),
             U("ovenPro", "Ovens", "High-capacity commercial elements", 520, 6, "Bakes 20% faster.", "ovenDouble"),
-            U("ovenConveyor", "Ovens", "Conveyor drive", 650, 7, "Finished pizzas move to the holding rack by themselves.", "ovenPro"),
-            U("ovenBrick", "Ovens", "Premium brick oven", 1000, 8, "Brick front and +15% tips.", "ovenDouble"),
+            U("ovenConveyor", "Ovens", "Conveyor drive", 650, 7, "Finished pizzas move to the holding rack by themselves. Nothing burns.", "ovenPro"),
+            U("ovenBrick", "Ovens", "Premium brick oven", 1000, 8, "Brick front, +15% tips and a longer perfect window.", "ovenDouble"),
 
             U("counterBig", "Preparation", "Expanded countertop", 60, 2, "Customers wait 20% longer."),
             U("fridgeStation", "Preparation", "Refrigerated ingredient station", 180, 3, "+10% tips. Ingredients stay fresh.", "counterBig"),
@@ -72,11 +72,11 @@ namespace PizzaHustle
         {
             var p = new Perks { ovenSlots = 1, foodCost = 0.30f, ovenSpeed = 1f, scoop = 1f, cheeseRate = 1f, peelSpeed = 1f, stretch = 1f, patience = 1f, tips = 1f };
             if (s.Has("oven2")) p.ovenSlots = 2;
-            if (s.Has("ovenStone")) p.ovenSpeed *= 1.1f;
+            if (s.Has("ovenStone")) p.bakeForgive += 2f;
             if (s.Has("ovenDouble")) p.ovenSlots = 4;
             if (s.Has("ovenPro")) p.ovenSpeed *= 1.2f;
             if (s.Has("ovenConveyor")) p.conveyor = true;
-            if (s.Has("ovenBrick")) { p.brick = true; p.tips += 0.15f; }
+            if (s.Has("ovenBrick")) { p.brick = true; p.tips += 0.15f; p.bakeForgive += 1.5f; }
             if (s.Has("counterBig")) p.patience += 0.2f;
             if (s.Has("fridgeStation")) p.tips += 0.1f;
             if (s.Has("premiumStation")) p.tips += 0.15f;
