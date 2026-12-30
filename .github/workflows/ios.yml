@@ -1,0 +1,66 @@
+name: iPhone build
+on:
+  push:
+    branches: [ios-export]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45            # a stuck build must not eat the month's Mac minutes
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the Unity export
+        run: |
+          mkdir project
+          cat ios.tar.gz.part* | tar -xz -C project
+          chmod -R u+x project     # Windows drops the executable bits
+      - name: Number this build
+        run: |
+          # Apple refuses a build number it has already had
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" project/Info.plist
+          # the game has no encryption of its own, so Apple need not ask on every build
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" project/Info.plist
+      - name: Compile without signing
+        run: |
+          cd project
+          xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath ../dd -archivePath ../game.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive > ../xcode.log 2>&1 \
+            || { grep -E "error:|FAILED" ../xcode.log | head -40; exit 1; }
+      - name: Package the app
+        run: |
+          mkdir Payload
+          cp -R game.xcarchive/Products/Applications/*.app Payload/
+          zip -qry PizzaHustle.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PizzaHustle-ipa      # kept as a spare, for installing by cable
+          path: PizzaHustle.ipa
+          retention-days: 14
+      - name: Sign and send to TestFlight
+        env:
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$APPLE_KEY" | tr -d '\r' > "$key"
+          cat > export.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>45F7Y2R56T</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          ok=0
+          xcodebuild -exportArchive -archivePath game.xcarchive -exportOptionsPlist export.plist -exportPath out \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$(echo "$APPLE_KEY_ID" | tr -d '[:space:]')" \
+            -authenticationKeyIssuerID "$(echo "$APPLE_ISSUER_ID" | tr -d '[:space:]')" > upload.log 2>&1 || ok=1
+          rm -f "$key"
+          grep -E "error|warning|Upload|EXPORT" upload.log | head -60
+          exit $ok
